@@ -141,7 +141,7 @@ Beltsville, MD 20705-2350
 
 Original code for best predict can be found on [GitHub](https://github.com/wintermind/bestpred)
 
-In [notebooks](https://github.com/Bovi-analytics/bovi/tree/main/notebooks)
+In [notebooks](https://github.com/Bovi-analytics/lactationcurve/tree/main/notebooks)
 you can find an example notebook that shows how to
 fit your own standard curve and covariance matrix from a reference dataset and how to apply the
 best prediction method to a test dataset.

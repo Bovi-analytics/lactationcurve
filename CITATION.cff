@@ -13,11 +13,13 @@ authors:
     given-names: "Douwe"
   - family-names: "Osei-Tete"
     given-names: "Judith Aku."
+  - family-names: "de Zoete"
+    given-names: "Bart"
   - family-names: "Hostens"
     given-names: "Miel"
 
-repository-code: "https://github.com/Bovi-analytics/bovi"
-url: "https://bovi-analytics.github.io/bovi/lactationcurve.html"
+repository-code: "https://github.com/Bovi-analytics/lactationcurve"
+url: "https://github.com/Bovi-analytics/lactationcurve"
 license: AGPL-3.0-or-later
 
 preferred-citation:
@@ -29,6 +31,8 @@ preferred-citation:
       given-names: "Douwe"
     - family-names: "Osei-Tete"
       given-names: "Judith Aku."
+    - family-names: "de Zoete"
+      given-names: "Bart"
     - family-names: "Hostens"
       given-names: "Miel"
   title: "lactationcurve"
