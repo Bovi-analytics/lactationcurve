@@ -24,3 +24,4 @@ site/
 *.swp
 *.swo
 .DS_Store
+tests/test_lactation_curve_characteristics.py

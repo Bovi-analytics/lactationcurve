@@ -48,6 +48,8 @@ import os
 import numpy as np
 import pytest
 from dotenv import find_dotenv, load_dotenv
+from pathlib import Path
+import pandas as pd
 
 from lactationcurve.fitting import (
     ali_schaeffer_model,
@@ -1021,3 +1023,4 @@ class TestBayesianFitting:
                     values_differ = True
                     break
         assert values_differ, "Prior means should differ between parities"
+

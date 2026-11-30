@@ -231,8 +231,8 @@ class TestCalculateCharacteristicFrequentist:
     def test_time_to_peak_frequentist_wood(self, test_df):
         """Test for correct time to peak calculation for the Wood model (frequentist)."""
         dim, my = test_df
-        result = calculate_characteristic(dim, my, model="wood", characteristic="time_to_peak")
-        expected = 45
+        result = calculate_characteristic(dim, my, model="wood", characteristic="time_to_peak", lactation_length=305)
+        expected = 42
         assert isinstance(result, float)
         assert 0 < result < 305
         assert pytest.approx(result, abs=1) == expected
@@ -240,8 +240,8 @@ class TestCalculateCharacteristicFrequentist:
     def test_peak_yield_frequentist_wood(self, test_df):
         """Test for correct peak yield calculation for the Wood model (frequentist)."""
         dim, my = test_df
-        result = calculate_characteristic(dim, my, model="wood", characteristic="peak_yield")
-        expected = 46.40100132439492
+        result = calculate_characteristic(dim, my, model="wood", characteristic="peak_yield", lactation_length=305)
+        expected = 45.411867207697746
         assert isinstance(result, float)
         assert result > 0
         assert pytest.approx(result, abs=1e-3) == expected
@@ -250,14 +250,14 @@ class TestCalculateCharacteristicFrequentist:
         """Test for correct cumulative yield calculation for the Wood model (frequentist)."""
         dim, my = test_df
         result = calculate_characteristic(
-            dim, my, model="wood", characteristic="cumulative_milk_yield"
+            dim, my, model="wood", characteristic="cumulative_milk_yield", lactation_length=305
         )
-        expected = 10644.871485478427
+        expected = 10762.682629238228
         assert isinstance(result, float)
         assert result > 0
         assert pytest.approx(result, abs=2) == expected
 
-    def test_cumulative_frequentist_wood_with_lactation_length(self, test_df):
+    def test_cumulative_frequentist_wood_with_short_lactation_length(self, test_df):
         """Test for cumulative yield calculation for the Wood model
         with a custom lactation length.
         """
@@ -269,8 +269,27 @@ class TestCalculateCharacteristicFrequentist:
             characteristic="cumulative_milk_yield",
             lactation_length=200,
         )
+        expected = 7813.839780614142
         assert isinstance(result, float)
         assert result > 0
+        assert pytest.approx(result, abs=2) == expected
+
+    def test_cumulative_frequentist_wood_with_max_lactation_length(self, test_df):
+        """Test for cumulative yield calculation for the Wood model
+        with a custom lactation length set to 'max'.
+        """
+        dim, my = test_df
+        result = calculate_characteristic(
+            dim,
+            my,
+            model="wood",
+            characteristic="cumulative_milk_yield",
+            lactation_length="max",
+        )
+        expected = 12589.774776002158
+        assert isinstance(result, float)
+        assert result > 0
+        assert pytest.approx(result, abs=2) == expected
 
     def test_persistency_frequentist_wood(self, test_df):
         """Test for persistency calculation for the Wood model (frequentist, literature method)."""
