@@ -555,7 +555,9 @@ def calculate_characteristic(
                         # Get the symbolic expression and model parameters
                         try:
                             expr, param_symbols, fn = lactation_curve_characteristic_function(
-                                model, characteristic, lactation_length=end_dim,
+                                model,
+                                characteristic,
+                                lactation_length=end_dim,
                             )
                             with np.errstate(divide="ignore", invalid="ignore"):
                                 value = fn(*fitted_params_bayes)
@@ -720,7 +722,7 @@ def numeric_cumulative_yield(
     """
     y = fit_lactation_curve(
         dim, milkrecordings, model, fitting=fitting, lactation_length=lactation_length, **kwargs
-        )
+    )
     total_yield = np.sum(y)
     return total_yield
 

@@ -387,6 +387,7 @@ class TestCalculateCharacteristicBayesian:
             characteristic="cumulative_milk_yield",
             fitting="Bayesian",
             key=key,
+            lactation_length=305,
         )
         expected = 10550
         assert isinstance(result, float)

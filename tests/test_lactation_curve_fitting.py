@@ -1021,4 +1021,3 @@ class TestBayesianFitting:
                     values_differ = True
                     break
         assert values_differ, "Prior means should differ between parities"
-

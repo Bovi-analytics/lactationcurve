@@ -16,7 +16,9 @@ from lactationcurve.fitting import lactation_curve_fitting as fitting
 
 DATA_PATH = Path(__file__).parent / "test_data" / "l2_anim2_herd654.csv"
 USA_URL = "https://milkbot.com/fitLactation"
-EU_URL = "https://europe-west1-numeric-analogy-337601.cloudfunctions.net/milkBot-fitter/fitLactation"
+EU_URL = (
+    "https://europe-west1-numeric-analogy-337601.cloudfunctions.net/milkBot-fitter/fitLactation"
+)
 API_PARAMS = {"scale": 53.0, "ramp": 22.0, "offset": -0.8, "decay": 0.003}
 FITTED_MODELS = {
     "wood": ((18, 0.31, 0.0048), 0.01),
@@ -40,12 +42,24 @@ PREDICTION_HORIZON_CASES = (
     (350, 400, 400),
 )
 CHEN_PRIORS = {
-    1: {"scale": (34.11, 7), "ramp": (29.96, 3), "decay": (0.001835, 0.000738),
-        "offset": (-0.5, 0.02)},
-    2: {"scale": (44.26, 9.57), "ramp": (22.52, 3), "decay": (0.002745, 0.000979),
-        "offset": (-0.78, 0.07)},
-    3: {"scale": (48.41, 10.66), "ramp": (22.54, 8.724), "decay": (0.002997, 0.000972),
-        "offset": (0.0, 0.03)},
+    1: {
+        "scale": (34.11, 7),
+        "ramp": (29.96, 3),
+        "decay": (0.001835, 0.000738),
+        "offset": (-0.5, 0.02),
+    },
+    2: {
+        "scale": (44.26, 9.57),
+        "ramp": (22.52, 3),
+        "decay": (0.002745, 0.000979),
+        "offset": (-0.78, 0.07),
+    },
+    3: {
+        "scale": (48.41, 10.66),
+        "ramp": (22.54, 8.724),
+        "decay": (0.002997, 0.000972),
+        "offset": (0.0, 0.03),
+    },
 }
 
 
@@ -76,33 +90,70 @@ class ModelEquationTests(unittest.TestCase):
         exp = math.exp
         log = math.log
         cases = (
-            (fitting.wood_model, (20, 0.25, 0.004),
-             lambda t: 20 * t**0.25 * exp(-0.004 * t)),
-            (fitting.wilmink_model, (50, -0.07, -20, -0.025),
-             lambda t: 50 - 0.07 * t - 20 * exp(-0.025 * t)),
-            (fitting.ali_schaeffer_model, (45, -10, -3, 4, -1.8),
-             lambda t: 45 - 10*t/305 - 3*(t/305)**2 + 4*log(305/t) - 1.8*log(305/t)**2),
-            (fitting.fischer_model, (48, 0.09, 0.13),
-             lambda t: 48 - 0.09 * t - 48 * exp(-0.13 * t)),
-            (fitting.milkbot_model, (53, 22, -0.8, 0.003),
-             lambda t: expected_milkbot_yield([t])[0]),
+            (fitting.wood_model, (20, 0.25, 0.004), lambda t: 20 * t**0.25 * exp(-0.004 * t)),
+            (
+                fitting.wilmink_model,
+                (50, -0.07, -20, -0.025),
+                lambda t: 50 - 0.07 * t - 20 * exp(-0.025 * t),
+            ),
+            (
+                fitting.ali_schaeffer_model,
+                (45, -10, -3, 4, -1.8),
+                lambda t: (
+                    45
+                    - 10 * t / 305
+                    - 3 * (t / 305) ** 2
+                    + 4 * log(305 / t)
+                    - 1.8 * log(305 / t) ** 2
+                ),
+            ),
+            (
+                fitting.fischer_model,
+                (48, 0.09, 0.13),
+                lambda t: 48 - 0.09 * t - 48 * exp(-0.13 * t),
+            ),
+            (
+                fitting.milkbot_model,
+                (53, 22, -0.8, 0.003),
+                lambda t: expected_milkbot_yield([t])[0],
+            ),
             (fitting.brody_model, (45, 0.003), lambda t: 45 * exp(-0.003 * t)),
-            (fitting.sikka_model, (30, 0.012, 0.0001),
-             lambda t: 30 * exp(0.012 * t - 0.0001 * t**2)),
-            (fitting.nelder_model, (0.1, 0.02, 0.00008),
-             lambda t: t / (0.1 + 0.02 * t + 0.00008 * t**2)),
-            (fitting.dhanoa_model, (18, 55, 0.005),
-             lambda t: 18 * t**0.275 * exp(-0.005 * t)),
-            (fitting.emmans_model, (50, 0.06, 0.004, 0.4),
-             lambda t: 50 * exp(-exp(0.4 - 0.06 * t) - 0.004 * t)),
-            (fitting.hayashi_model, (0.15, 50, 200, 0.7),
-             lambda t: 50 * (exp(-t / 200) - exp(-t / 30))),
-            (fitting.rook_model, (52, 15, 6, 0.003),
-             lambda t: 52 * (6 + t) / (21 + t) * exp(-0.003 * t)),
-            (fitting.dijkstra_model, (23, 0.08, 0.07, 0.003),
-             lambda t: 23 * exp(-0.08 * math.expm1(-0.07 * t) / 0.07 - 0.003 * t)),
-            (fitting.prasad_model, (48, -0.04, -0.0001, -14),
-             lambda t: 48 - 0.04 * t - 0.0001 * t**2 - 14 / t),
+            (
+                fitting.sikka_model,
+                (30, 0.012, 0.0001),
+                lambda t: 30 * exp(0.012 * t - 0.0001 * t**2),
+            ),
+            (
+                fitting.nelder_model,
+                (0.1, 0.02, 0.00008),
+                lambda t: t / (0.1 + 0.02 * t + 0.00008 * t**2),
+            ),
+            (fitting.dhanoa_model, (18, 55, 0.005), lambda t: 18 * t**0.275 * exp(-0.005 * t)),
+            (
+                fitting.emmans_model,
+                (50, 0.06, 0.004, 0.4),
+                lambda t: 50 * exp(-exp(0.4 - 0.06 * t) - 0.004 * t),
+            ),
+            (
+                fitting.hayashi_model,
+                (0.15, 50, 200, 0.7),
+                lambda t: 50 * (exp(-t / 200) - exp(-t / 30)),
+            ),
+            (
+                fitting.rook_model,
+                (52, 15, 6, 0.003),
+                lambda t: 52 * (6 + t) / (21 + t) * exp(-0.003 * t),
+            ),
+            (
+                fitting.dijkstra_model,
+                (23, 0.08, 0.07, 0.003),
+                lambda t: 23 * exp(-0.08 * math.expm1(-0.07 * t) / 0.07 - 0.003 * t),
+            ),
+            (
+                fitting.prasad_model,
+                (48, -0.04, -0.0001, -14),
+                lambda t: 48 - 0.04 * t - 0.0001 * t**2 - 14 / t,
+            ),
         )
         dim = np.array([1, 34, 127, 305])
         for model, params, expected in cases:
@@ -152,12 +203,10 @@ class FrequentistFittingTests(unittest.TestCase):
                     self.assertEqual(result[-1], -0.05)
                 predicted = fitting.fit_lactation_curve(dim, milk, model=model)
                 self.assertEqual(predicted.shape, (305,))
-                assert_allclose(
-                    predicted, equation(prediction_days, *result), rtol=1e-10
-                )
+                assert_allclose(predicted, equation(prediction_days, *result), rtol=1e-10)
                 assert_allclose(
                     predicted, equation(prediction_days, *params), atol=tolerance, rtol=0
-                    )
+                )
 
     def test_fits_full_430_day_observed_lactation(self):
         self.assertEqual(len(self.dim), 430)
@@ -211,7 +260,9 @@ class FrequentistFittingTests(unittest.TestCase):
                 with self.subTest(model=model, last_record=last_record, lactation_length=requested):
                     observed = self.dim <= last_record
                     predicted = fitting.fit_lactation_curve(
-                        self.dim[observed], self.milk[observed], model=model,
+                        self.dim[observed],
+                        self.milk[observed],
+                        model=model,
                         lactation_length=requested,
                     )
                     self.assertEqual(predicted.shape, (horizon,))
@@ -280,13 +331,19 @@ class FrequentistFittingTests(unittest.TestCase):
 
     def test_public_fit_reports_missing_parameters_for_each_model(self):
         labels = {
-            "wood": "Wood", "wilmink": "Wilmink", "ali_schaeffer": "Ali & Schaeffer",
-            "fischer": "Fischer", "milkbot": "MilkBot",
+            "wood": "Wood",
+            "wilmink": "Wilmink",
+            "ali_schaeffer": "Ali & Schaeffer",
+            "fischer": "Fischer",
+            "milkbot": "MilkBot",
         }
         with patch.object(fitting, "get_lc_parameters", return_value=None):
             for model, label in labels.items():
-                with self.subTest(model=model), self.assertRaisesRegex(
-                    AssertionError, f"Failed to fit {label} model parameters"
+                with (
+                    self.subTest(model=model),
+                    self.assertRaisesRegex(
+                        AssertionError, f"Failed to fit {label} model parameters"
+                    ),
                 ):
                     fitting.fit_lactation_curve(self.dim, self.milk, model=model)
 
@@ -304,8 +361,12 @@ class BayesianFittingTests(unittest.TestCase):
                 response.json.return_value = {"fittedParams": API_PARAMS}
                 with patch.object(fitting.requests, "post", return_value=response) as post:
                     predicted = fitting.fit_lactation_curve(
-                        self.dim[observed], self.milk[observed], model=" MILKBOT ",
-                        fitting="Bayesian", key="fake-key", lactation_length=requested,
+                        self.dim[observed],
+                        self.milk[observed],
+                        model=" MILKBOT ",
+                        fitting="Bayesian",
+                        key="fake-key",
+                        lactation_length=requested,
                     )
                 self.assertEqual(predicted.shape, (horizon,))
                 assert_allclose(
@@ -330,9 +391,14 @@ class BayesianFittingTests(unittest.TestCase):
         response.json.return_value = {"params": API_PARAMS}
         with patch.object(fitting.requests, "post", return_value=response) as post:
             result = fitting.bayesian_fit_milkbot_single_lactation(
-                [90, 5, 31, np.nan], [40, 25, 42, 999],
-                key="fake-key", parity="2", breed="j", continent="eu",
-                custom_priors=priors, milk_unit="lb",
+                [90, 5, 31, np.nan],
+                [40, 25, 42, 999],
+                key="fake-key",
+                parity="2",
+                breed="j",
+                continent="eu",
+                custom_priors=priors,
+                milk_unit="lb",
             )
         post.assert_called_once_with(
             EU_URL,
@@ -365,7 +431,11 @@ class BayesianFittingTests(unittest.TestCase):
         response.json.return_value = {"fittedParams": API_PARAMS}
         with patch.object(fitting.requests, "post", return_value=response) as post:
             fitting.bayesian_fit_milkbot_single_lactation(
-                [1, 40, 80], [25, 42, 37], key="fake-key", parity=2, custom_priors="chen",
+                [1, 40, 80],
+                [25, 42, 37],
+                key="fake-key",
+                parity=2,
+                custom_priors="chen",
             )
         self.assertEqual(
             post.call_args.kwargs["json"]["priors"],
@@ -395,7 +465,11 @@ class BayesianFittingTests(unittest.TestCase):
         with patch.object(fitting.requests, "post") as post:
             with self.assertRaisesRegex(AssertionError, "parity is required for Chen priors"):
                 fitting.bayesian_fit_milkbot_single_lactation(
-                    [1, 40], [25, 42], key="fake-key", parity=None, custom_priors="CHEN",
+                    [1, 40],
+                    [25, 42],
+                    key="fake-key",
+                    parity=None,
+                    custom_priors="CHEN",
                 )
             post.assert_not_called()
 
@@ -418,8 +492,10 @@ class BayesianFittingTests(unittest.TestCase):
         response = Mock()
         response.json.return_value = {"version": "test-version"}
         stdout = io.StringIO()
-        with patch.object(
-            fitting.requests, "get", return_value=response) as get, redirect_stdout(stdout):
+        with (
+            patch.object(fitting.requests, "get", return_value=response) as get,
+            redirect_stdout(stdout),
+        ):
             fitting.get_milkbot_version()
         get.assert_called_once_with(url="https://milkbot.com/version")
         self.assertEqual(stdout.getvalue(), "{'version': 'test-version'}\n")
