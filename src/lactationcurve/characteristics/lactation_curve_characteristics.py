@@ -718,7 +718,9 @@ def numeric_cumulative_yield(
     Returns:
         float: Cumulative milk yield over the specified horizon.
     """
-    y = fit_lactation_curve(dim, milkrecordings, model, fitting=fitting, lactation_length=lactation_length, **kwargs)
+    y = fit_lactation_curve(
+        dim, milkrecordings, model, fitting=fitting, lactation_length=lactation_length, **kwargs
+        )
     total_yield = np.sum(y)
     return total_yield
 

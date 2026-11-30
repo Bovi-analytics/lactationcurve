@@ -646,7 +646,9 @@ def get_lc_parameters_least_squares(
 
     """
     # check and prepare input
-    inputs = validate_and_prepare_inputs(dim, milkrecordings, model=model, lactation_length=lactation_length)
+    inputs = validate_and_prepare_inputs(
+        dim, milkrecordings, model=model, lactation_length=lactation_length
+        )
 
     dim = inputs.dim
     milkrecordings = inputs.milkrecordings
@@ -694,7 +696,9 @@ def get_lc_parameters_least_squares(
     return a_mb, b_mb, c_mb, d_mb
 
 
-def get_lc_parameters(dim, milkrecordings, model="wood", lactation_length = None) -> tuple[float, ...]:
+def get_lc_parameters(
+    dim, milkrecordings, model="wood", lactation_length = None
+    ) -> tuple[float, ...]:
     """Fit lactation data to a model and return fitted parameters (frequentist).
 
     Depending on `model`, this uses `scipy.optimize.minimize` and/or
@@ -714,7 +718,9 @@ def get_lc_parameters(dim, milkrecordings, model="wood", lactation_length = None
             - milkbot: (a, b, c, d)
     """
     # check and prepare input
-    inputs = validate_and_prepare_inputs(dim, milkrecordings, model=model, lactation_length=lactation_length)
+    inputs = validate_and_prepare_inputs(
+        dim, milkrecordings, model=model, lactation_length=lactation_length
+    )
 
     dim = inputs.dim
     milkrecordings = inputs.milkrecordings

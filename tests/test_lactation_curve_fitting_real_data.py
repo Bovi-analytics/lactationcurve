@@ -152,8 +152,12 @@ class FrequentistFittingTests(unittest.TestCase):
                     self.assertEqual(result[-1], -0.05)
                 predicted = fitting.fit_lactation_curve(dim, milk, model=model)
                 self.assertEqual(predicted.shape, (305,))
-                assert_allclose(predicted, equation(prediction_days, *result), rtol=1e-10)
-                assert_allclose(predicted, equation(prediction_days, *params), atol=tolerance, rtol=0)
+                assert_allclose(
+                    predicted, equation(prediction_days, *result), rtol=1e-10
+                )
+                assert_allclose(
+                    predicted, equation(prediction_days, *params), atol=tolerance, rtol=0
+                    )
 
     def test_fits_full_430_day_observed_lactation(self):
         self.assertEqual(len(self.dim), 430)
@@ -170,7 +174,9 @@ class FrequentistFittingTests(unittest.TestCase):
         train = self.dim % 7 == 1
         for model in FITTED_MODELS:
             with self.subTest(model=model):
-                predicted = fitting.fit_lactation_curve(self.dim[train], self.milk[train], model=model)
+                predicted = fitting.fit_lactation_curve(
+                    self.dim[train], self.milk[train], model=model
+                )
                 holdout = (~train) & (self.dim <= self.dim[train].max())
                 observed = self.milk[holdout]
                 rmse = root_mean_square_error(observed, predicted[self.dim[holdout] - 1])
@@ -187,7 +193,9 @@ class FrequentistFittingTests(unittest.TestCase):
                 predicted = fitting.fit_lactation_curve(
                     self.dim, late_outlier_milk, model=model, lactation_length=cutoff
                 )
-                expected = fitting.get_lc_parameters(self.dim[within], self.milk[within], model=model)
+                expected = fitting.get_lc_parameters(
+                    self.dim[within], self.milk[within], model=model
+                )
                 truncated = fitting.get_lc_parameters(
                     self.dim, late_outlier_milk, model=model, lactation_length=cutoff
                 )
@@ -410,7 +418,8 @@ class BayesianFittingTests(unittest.TestCase):
         response = Mock()
         response.json.return_value = {"version": "test-version"}
         stdout = io.StringIO()
-        with patch.object(fitting.requests, "get", return_value=response) as get, redirect_stdout(stdout):
+        with patch.object(
+            fitting.requests, "get", return_value=response) as get, redirect_stdout(stdout):
             fitting.get_milkbot_version()
         get.assert_called_once_with(url="https://milkbot.com/version")
         self.assertEqual(stdout.getvalue(), "{'version': 'test-version'}\n")
