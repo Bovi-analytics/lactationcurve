@@ -129,16 +129,13 @@ def lactation_curve_characteristic_function(
              and the function can be evaluated with numeric methods as a fallback.
     """
     # check the cache
-    storage = (model, characteristic)
+    storage = (model, characteristic, lactation_length)
     if storage in _LCC_CACHE:
         return (
             _LCC_CACHE[storage]["expr"],
             _LCC_CACHE[storage]["params"],
             _LCC_CACHE[storage]["func"],
         )
-
-    # make sure model is all lowercase
-    model = model.lower()
 
     # define functions
     if model == "brody":
@@ -267,10 +264,10 @@ def lactation_curve_characteristic_function(
     # find function for cumulative milk yield of the lactation.
     # A lactation length of 305 is the default, but this value can
     # also be provided as a parameter in the characteristic function.
-    cum_my_expr = integrate(function, (t, 0, lactation_length), meijerg=False)
+    cum_my_expr = integrate(function, (t, 1, lactation_length), meijerg=False)
 
     if cum_my_expr == 0:
-        cum_my_expr = Integral(function, (t, 0, lactation_length))
+        cum_my_expr = Integral(function, (t, 1, lactation_length))
 
     # Sorted parameter list (exclude t)
     params = tuple(
@@ -359,8 +356,9 @@ def calculate_characteristic(
         continent (str): 'USA' or 'EU' (Bayesian).
         persistency_method (str): 'derived' (average slope after peak; default) or 'literature'
             (only for Wood and MilkBot).
-        lactation_length (Int | str): Horizon for persistency calculation:
-            305 (default), 'max' (use max DIM in data), or an integer.
+        lactation_length (int | str | None): Horizon for cumulative milk yield and
+            derived persistency. Use an integer, 'max' for the last valid DIM,
+            or None for the default of 305 days.
 
     Returns:
         float | None: The requested characteristic value.
@@ -396,7 +394,11 @@ def calculate_characteristic(
     custom_priors = inputs.custom_priors
     milk_unit = inputs.milk_unit
     persistency_method = inputs.persistency_method
-    lactation_length = inputs.lactation_length
+    end_dim = inputs.lactation_length
+    if isinstance(end_dim, str):  # The validator accepts only 'max' (case-insensitive).
+        end_dim = int(np.max(dim))
+    elif end_dim is None:
+        end_dim = 305
 
     # After validation, these fields are guaranteed non-None for the paths below
     assert model is not None
@@ -420,15 +422,16 @@ def calculate_characteristic(
     if characteristic in characteristic_options:
         if fitting == "frequentist":
             # Get fitted parameters from your fitting function
-            fitted_params = get_lc_parameters(dim, milkrecordings, model)
+            fitted_params = get_lc_parameters(
+                dim, milkrecordings, model, lactation_length=inputs.lactation_length
+            )
             assert fitted_params is not None
 
             if characteristic != "persistency":
                 # Try symbolic formula first
-                assert isinstance(lactation_length, int)
                 try:
                     expr, params, fn = lactation_curve_characteristic_function(
-                        model, characteristic, lactation_length
+                        model, characteristic, end_dim
                     )
                     with np.errstate(
                         divide="ignore", invalid="ignore"
@@ -474,7 +477,7 @@ def calculate_characteristic(
                             milkrecordings,
                             model,
                             fitting=fitting,
-                            lactation_length=lactation_length,
+                            lactation_length=end_dim,
                             key=key,
                             parity=parity,
                             breed=breed,
@@ -483,19 +486,12 @@ def calculate_characteristic(
 
             else:
                 if persistency_method == "derived":
-                    # find lactation length from data
-                    if lactation_length == "max":
-                        lactation_length = max(dim)
-                    elif isinstance(lactation_length, int):
-                        lactation_length = lactation_length
-                    else:
-                        lactation_length = 305
                     value = persistency_fitted_curve(
                         dim,
                         milkrecordings,
                         model,
                         fitting="frequentist",
-                        lactation_length=lactation_length,
+                        lactation_length=end_dim,
                     )
 
                 else:
@@ -559,7 +555,9 @@ def calculate_characteristic(
                         # Get the symbolic expression and model parameters
                         try:
                             expr, param_symbols, fn = lactation_curve_characteristic_function(
-                                model, characteristic
+                                model,
+                                characteristic,
+                                lactation_length=end_dim,
                             )
                             with np.errstate(divide="ignore", invalid="ignore"):
                                 value = fn(*fitted_params_bayes)
@@ -598,18 +596,12 @@ def calculate_characteristic(
                                     continent=continent,
                                 )
                             elif characteristic == "cumulative_milk_yield":
-                                if lactation_length == "max":
-                                    numeric_lactation_length = max(dim)
-                                elif isinstance(lactation_length, int):
-                                    numeric_lactation_length = lactation_length
-                                else:
-                                    numeric_lactation_length = 305
                                 value = numeric_cumulative_yield(
                                     dim,
                                     milkrecordings,
                                     model,
                                     fitting=fitting,
-                                    lactation_length=numeric_lactation_length,
+                                    lactation_length=end_dim,
                                     key=key,
                                     parity=parity,
                                     breed=breed,
@@ -620,13 +612,6 @@ def calculate_characteristic(
 
                     else:
                         if persistency_method == "derived":
-                            # find lactation length from data
-                            if lactation_length == "max":
-                                lactation_length = max(dim)
-                            elif isinstance(lactation_length, int):
-                                lactation_length = lactation_length
-                            else:
-                                lactation_length = 305
                             assert isinstance(milk_unit, str)
                             value = persistency_fitted_curve(
                                 dim,
@@ -639,7 +624,7 @@ def calculate_characteristic(
                                 custom_priors=custom_priors,
                                 milk_unit=milk_unit,
                                 continent=continent,
-                                lactation_length=lactation_length,
+                                lactation_length=end_dim,
                             )
 
                         else:
@@ -735,8 +720,11 @@ def numeric_cumulative_yield(
     Returns:
         float: Cumulative milk yield over the specified horizon.
     """
-    y = fit_lactation_curve(dim, milkrecordings, model, fitting=fitting, **kwargs)
-    return float(np.trapezoid(y[:lactation_length], dx=1))
+    y = fit_lactation_curve(
+        dim, milkrecordings, model, fitting=fitting, lactation_length=lactation_length, **kwargs
+    )
+    total_yield = np.sum(y)
+    return total_yield
 
 
 def numeric_peak_yield(
