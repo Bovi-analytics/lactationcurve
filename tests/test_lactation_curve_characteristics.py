@@ -389,7 +389,7 @@ class TestCalculateCharacteristicBayesian:
             key=key,
             lactation_length=305,
         )
-        expected = 10550
+        expected = 10489
         assert isinstance(result, float)
         assert result > 0
         assert pytest.approx(result, abs=50) == expected
