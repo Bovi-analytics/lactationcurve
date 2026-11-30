@@ -267,10 +267,10 @@ def lactation_curve_characteristic_function(
     # find function for cumulative milk yield of the lactation.
     # A lactation length of 305 is the default, but this value can
     # also be provided as a parameter in the characteristic function.
-    cum_my_expr = integrate(function, (t, 0, lactation_length), meijerg=False)
+    cum_my_expr = integrate(function, (t, 1, lactation_length), meijerg=False)
 
     if cum_my_expr == 0:
-        cum_my_expr = Integral(function, (t, 0, lactation_length))
+        cum_my_expr = Integral(function, (t, 1, lactation_length))
 
     # Sorted parameter list (exclude t)
     params = tuple(
