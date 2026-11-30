@@ -504,58 +504,80 @@ def fit_lactation_curve(
             params = get_lc_parameters(dim, milkrecordings, model)
             assert params is not None, "Failed to fit Wood model parameters"
             a_w, b_w, c_w = params[0], params[1], params[2]
-            if max(dim) > 305:
-                t_range = np.arange(1, (max(dim) + 1))
-                y_w = wood_model(t_range, a_w, b_w, c_w)
+
+            if lactation_length is None:
+                end_dim = max(305, np.max(dim))
+            elif isinstance(lactation_length, str):  # Preprocessing accepts only "max".
+                end_dim = np.max(dim)
             else:
-                t_range = np.arange(1, 306)
-                y_w = wood_model(t_range, a_w, b_w, c_w)
+                end_dim = lactation_length
+
+            t_range = np.arange(1, end_dim + 1)
+            y_w = wood_model(t_range, a_w, b_w, c_w)
             return np.asarray(y_w)
 
         elif model == "wilmink":
             params = get_lc_parameters(dim, milkrecordings, model)
             assert params is not None, "Failed to fit Wilmink model parameters"
             a_wil, b_wil, c_wil, k_wil = (params[0], params[1], params[2], params[3])
-            if max(dim) > 305:
-                t_range = np.arange(1, (max(dim) + 1))
-                y_wil = wilmink_model(t_range, a_wil, b_wil, c_wil, k_wil)
+            if lactation_length is None:
+                end_dim = max(305, np.max(dim))
+            elif isinstance(lactation_length, str):  # Preprocessing accepts only "max".
+                end_dim = np.max(dim)
             else:
-                t_range = np.arange(1, 306)
-                y_wil = wilmink_model(t_range, a_wil, b_wil, c_wil, k_wil)
+                end_dim = lactation_length
+
+            t_range = np.arange(1, end_dim + 1)
+
+            y_wil = wilmink_model(t_range, a_wil, b_wil, c_wil, k_wil)
             return np.asarray(y_wil)
 
         elif model == "ali_schaeffer":
             params = get_lc_parameters(dim, milkrecordings, model)
             assert params is not None, "Failed to fit Ali & Schaeffer model parameters"
             a_as, b_as, c_as, d_as, k_as = (params[0], params[1], params[2], params[3], params[4])
-            if max(dim) > 305:
-                t_range = np.arange(1, (max(dim) + 1))
-                y_as = ali_schaeffer_model(t_range, a_as, b_as, c_as, d_as, k_as)
+            if lactation_length is None:
+                end_dim = max(305, np.max(dim))
+            elif isinstance(lactation_length, str):  # Preprocessing accepts only "max".
+                end_dim = np.max(dim)
             else:
-                t_range = np.arange(1, 306)
-                y_as = ali_schaeffer_model(t_range, a_as, b_as, c_as, d_as, k_as)
+                end_dim = lactation_length
+
+            t_range = np.arange(1, end_dim + 1)
+
+            y_as = ali_schaeffer_model(t_range, a_as, b_as, c_as, d_as, k_as)
             return np.asarray(y_as)
 
         elif model == "fischer":
             params = get_lc_parameters(dim, milkrecordings, model)
             assert params is not None, "Failed to fit Fischer model parameters"
             a_f, b_f, c_f = params[0], params[1], params[2]
-            if max(dim) > 305:
-                t_range = np.arange(1, (max(dim) + 1))
-                y_f = fischer_model(t_range, a_f, b_f, c_f)
+
+            if lactation_length is None:
+                end_dim = max(305, np.max(dim))
+            elif isinstance(lactation_length, str):  # Preprocessing accepts only "max".
+                end_dim = np.max(dim)
             else:
-                t_range = np.arange(1, 306)
-                y_f = fischer_model(t_range, a_f, b_f, c_f)
+                end_dim = lactation_length
+
+            t_range = np.arange(1, end_dim + 1)
+
+            y_f = fischer_model(t_range, a_f, b_f, c_f)
             return np.asarray(y_f)
 
         elif model == "milkbot":
             params = get_lc_parameters(dim, milkrecordings, model)
             assert params is not None, "Failed to fit MilkBot model parameters"
             a_mb, b_mb, c_mb, d_mb = (params[0], params[1], params[2], params[3])
-            if max(dim) > 305:
-                t_range = np.arange(1, (max(dim) + 1))
+
+            if lactation_length is None:
+                end_dim = max(305, np.max(dim))
+            elif isinstance(lactation_length, str):  # Preprocessing accepts only "max".
+                end_dim = np.max(dim)
             else:
-                t_range = np.arange(1, 306)
+                end_dim = lactation_length
+
+            t_range = np.arange(1, end_dim + 1)
 
             y_mb = milkbot_model(t_range, a_mb, b_mb, c_mb, d_mb)
             return np.asarray(y_mb)
@@ -580,31 +602,29 @@ def fit_lactation_curve(
                     continent,
                     milk_unit or "kg",
                 )
-                if max(dim) > 305:
-                    t_range = np.arange(1, (max(dim) + 1))
-                    y_mb_bay = milkbot_model(
-                        t_range,
-                        parameters["scale"],
-                        parameters["ramp"],
-                        parameters["offset"],
-                        parameters["decay"],
-                    )
+                if lactation_length is None:
+                    end_dim = max(305, np.max(dim))
+                elif isinstance(lactation_length, str):  # Preprocessing accepts only "max".
+                    end_dim = np.max(dim)
                 else:
-                    t_range = np.arange(1, 306)
-                    y_mb_bay = milkbot_model(
-                        t_range,
-                        parameters["scale"],
-                        parameters["ramp"],
-                        parameters["offset"],
-                        parameters["decay"],
-                    )
+                    end_dim = lactation_length
+
+                t_range = np.arange(1, end_dim + 1)
+
+                y_mb_bay = milkbot_model(
+                    t_range,
+                    parameters["scale"],
+                    parameters["ramp"],
+                    parameters["offset"],
+                    parameters["decay"],
+                )
                 return np.asarray(y_mb_bay)
         else:
             raise Exception("Bayesian fitting is currently only implemented for milkbot models")
 
 
 def get_lc_parameters_least_squares(
-    dim, milkrecordings, model="milkbot"
+    dim, milkrecordings, model="milkbot", lactation_length=None
 ) -> tuple[float, float, float, float]:
     """Fit lactation data and return model parameters (least squares; frequentist).
 
@@ -626,11 +646,21 @@ def get_lc_parameters_least_squares(
 
     """
     # check and prepare input
-    inputs = validate_and_prepare_inputs(dim, milkrecordings, model=model)
+    inputs = validate_and_prepare_inputs(
+        dim, milkrecordings, model=model, lactation_length=lactation_length
+    )
 
     dim = inputs.dim
     milkrecordings = inputs.milkrecordings
     model = inputs.model
+    lactation_length = inputs.lactation_length
+
+    if lactation_length is not None and not (
+        isinstance(lactation_length, str) and lactation_length.lower() == "max"
+    ):
+        mask = dim <= lactation_length
+        dim = dim[mask]
+        milkrecordings = milkrecordings[mask]
 
     # ------------------------------
     # Initial guess
@@ -666,7 +696,9 @@ def get_lc_parameters_least_squares(
     return a_mb, b_mb, c_mb, d_mb
 
 
-def get_lc_parameters(dim, milkrecordings, model="wood") -> tuple[float, ...]:
+def get_lc_parameters(
+    dim, milkrecordings, model="wood", lactation_length=None
+) -> tuple[float, ...]:
     """Fit lactation data to a model and return fitted parameters (frequentist).
 
     Depending on `model`, this uses `scipy.optimize.minimize` and/or
@@ -686,11 +718,21 @@ def get_lc_parameters(dim, milkrecordings, model="wood") -> tuple[float, ...]:
             - milkbot: (a, b, c, d)
     """
     # check and prepare input
-    inputs = validate_and_prepare_inputs(dim, milkrecordings, model=model)
+    inputs = validate_and_prepare_inputs(
+        dim, milkrecordings, model=model, lactation_length=lactation_length
+    )
 
     dim = inputs.dim
     milkrecordings = inputs.milkrecordings
     model = inputs.model
+    lactation_length = inputs.lactation_length
+
+    if lactation_length is not None and not (
+        isinstance(lactation_length, str) and lactation_length.lower() == "max"
+    ):
+        mask = dim <= lactation_length
+        dim = dim[mask]
+        milkrecordings = milkrecordings[mask]
 
     if model == "wood":
         wood_guess = [30, 0.2, 0.01]
@@ -731,7 +773,7 @@ def get_lc_parameters(dim, milkrecordings, model="wood") -> tuple[float, ...]:
 
     elif model == "milkbot":
         mb_guess = [max(milkrecordings), 20.0, -0.7, 0.022]
-        mb_bounds = [(1, 100), (1, 100), (-600, 300), (0.0001, 0.1)]
+        mb_bounds = [(1, 100), (1, 100), (-6, 30), (0.0001, 0.1)]
         mb_res = minimize(milkbot_objective, mb_guess, args=(dim, milkrecordings), bounds=mb_bounds)
         a_mb, b_mb, c_mb, d_mb = mb_res.x
         return a_mb, b_mb, c_mb, d_mb
