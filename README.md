@@ -53,6 +53,12 @@ us directly via [email](mailto:mbv32@cornell.edu).
 pip install lactationcurve
 ```
 
+To also use the lactation autoencoder (installs TensorFlow):
+
+```bash
+pip install "lactationcurve[autoencoder]"
+```
+
 Documentation: https://bovi-analytics.github.io/lactationcurve/lactationcurve.html
 
 ## What can this package do?
@@ -63,6 +69,9 @@ Documentation: https://bovi-analytics.github.io/lactationcurve/lactationcurve.ht
   - MilkBot
 - **Bayesian fitting of the MilkBot lactation curve model via MilkBot API**:
   - MilkBot
+- **Predicting full lactation curves with a pretrained autoencoder** (deep learning,
+  needs the optional `autoencoder` extra):
+  - Lactation autoencoder
 - **Calculate Lactation Curve Characteristics** — symbolic + numeric:
   - time_to_peak, peak_yield, cumulative_milk_yield, persistency
 - **Calculate cumulative milk yield over a lactation period**:
@@ -95,6 +104,13 @@ describing early-lactation dynamics and peak formation.
 **MilkBot**: An empirical, mechanistically motivated four-parameter model
 describing lactation as the development and decay of udder capacity. Both
 Bayesian and frequentist fitting approaches are implemented.
+
+**Lactation autoencoder**:
+A pretrained neural network that reconstructs daily milk yield for days in
+milk 1–304 from the records observed so far, together with the cow's events
+(calving, breeding, ...), her parity and statistics of her herd. It is not
+fitted to each lactation; instead it predicts the full curve directly.
+See the *Lactation autoencoder* section below.
 
 Additional models available for symbolic lactation curve characteristics:
 **Brody**, **Sikka**, **Nelder**, **Dhanoa**, **Emmans**, **Hayashi**,
@@ -222,6 +238,40 @@ period to capture the curve's shape accurately.
 - More information is available in the
   [MilkBot API documentation](https://api.milkbot.com/) and the
   [corresponding paper](https://peerj.com/articles/54/#MainContent).
+
+---
+
+## Lactation autoencoder
+
+The autoencoder needs TensorFlow, which is an optional dependency:
+
+```bash
+pip install "lactationcurve[autoencoder]"
+```
+
+```python
+from lactationcurve.fitting import predict_lactation_autoencoder
+
+# Test-day records
+curve = predict_lactation_autoencoder(
+    dim=[10, 40, 70, 100], milkrecordings=[30.0, 38.0, 35.0, 32.0], parity=2
+)
+curve.shape  # (304,): predicted milk yield (kg) for days in milk 1-304
+
+# Or a daily series, with None/NaN for missing days
+curve = predict_lactation_autoencoder(daily_milk=[22.0, 25.5, None, 28.1], parity=1)
+```
+
+Optional arguments: `events` (daily event names such as `"calving"` or
+`"breeding"`), `herd_id` (to look up default herd statistics), `herd_stats`
+(10 herd statistics scaled to 0–1, overriding the lookup) and `imputation`
+(how gaps in `daily_milk` are filled: `"forward_fill"`, `"backward_fill"` or
+`"linear"`).
+
+The model loads on first use (a few seconds, mostly TensorFlow start-up) and is
+reused afterwards. Use `LactationAutoencoder().predict_batch([...])` to predict
+many lactations in one call, and `prepare_autoencoder_inputs(...)` to see
+exactly what goes into the model.
 
 ---
 

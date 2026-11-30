@@ -2,6 +2,15 @@
 Fitting lactation curves to data
 """
 
+from .lactation_autoencoder import (
+    LactationAutoencoder,
+    autoencoder_event_codes,
+    autoencoder_herd_stat_names,
+    autoencoder_herd_stats,
+    load_lactation_autoencoder,
+    predict_lactation_autoencoder,
+    prepare_autoencoder_inputs,
+)
 from .lactation_curve_fitting import (
     ali_schaeffer_model,
     bayesian_fit_milkbot_single_lactation,
@@ -26,6 +35,13 @@ from .lactation_curve_fitting import (
 )
 
 __all__ = [
+    "LactationAutoencoder",
+    "autoencoder_event_codes",
+    "autoencoder_herd_stat_names",
+    "autoencoder_herd_stats",
+    "load_lactation_autoencoder",
+    "predict_lactation_autoencoder",
+    "prepare_autoencoder_inputs",
     "ali_schaeffer_model",
     "bayesian_fit_milkbot_single_lactation",
     "brody_model",

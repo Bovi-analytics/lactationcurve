@@ -105,6 +105,11 @@ jobs:
           ls dist/lactationcurve-${{ needs.plan.outputs.version }}-py3-none-any.whl
       - name: Smoke-test the wheel (data files included, fitting works)
         run: uv run --isolated --no-project --with dist/*.whl python .github/scripts/smoke_test.py
+      - name: Smoke-test the wheel with the autoencoder extra
+        run: >
+          uv run --isolated --no-project
+          --with "lactationcurve[autoencoder] @ file://$(ls $PWD/dist/*.whl)"
+          python .github/scripts/smoke_test.py
       - uses: actions/upload-artifact@v4
         with:
           name: dist

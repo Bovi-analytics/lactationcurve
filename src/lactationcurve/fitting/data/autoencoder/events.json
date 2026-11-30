@@ -1,0 +1,17 @@
+{
+ "pad": 0,
+ "unknown": 1,
+ "calving": 2,
+ "pregnancypositive": 3,
+ "missingreprostatus": 4,
+ "disease": 5,
+ "mastitis": 6,
+ "died": 7,
+ "breeding": 8,
+ "cull": 9,
+ "pregnancynegative": 10,
+ "heat": 11,
+ "abort": 12,
+ "donotbreed": 13,
+ "dryoff": 14
+}
