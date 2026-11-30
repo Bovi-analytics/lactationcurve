@@ -22,8 +22,8 @@ dependencies = [
 dev = ["pytest>=8.0.0", "ruff>=0.1.0", "python-dotenv>=1.0.0", "pdoc>=16.0.0"]
 
 [project.urls]
-Repository = "https://github.com/Bovi-analytics/bovi"
-Documentation = "https://bovi-analytics.github.io/bovi/lactationcurve.html"
+Repository = "https://github.com/Bovi-analytics/lactationcurve"
+Documentation = "https://bovi-analytics.github.io/lactationcurve/lactationcurve.html"
 
 [build-system]
 requires = ["hatchling", "hatch-vcs"]
