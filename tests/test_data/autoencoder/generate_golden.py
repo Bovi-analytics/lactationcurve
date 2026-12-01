@@ -1,22 +1,38 @@
-"""Generate golden reference outputs from the ORIGINAL bovi monorepo implementation.
+"""Generate the golden reference outputs for tests/test_lactation_autoencoder.py.
 
 This script is not part of the package or the test suite. It documents how
-`golden.npz` / `cases.json` were produced, so the autoencoder in
-lactationcurve.fitting can be checked against the original behaviour
-(tests/test_lactation_autoencoder.py).
+`golden.npz` / `cases.json` were produced. It has two steps.
 
-It calls the original FastAPI endpoint handlers of the app
-(apps/backend/models/lactation-autoencoder in the bovi monorepo, commit f57deec)
-end-to-end and, for every case, records:
+Step 1, ``original`` (run once, in the bovi monorepo): calls the original
+FastAPI endpoint handlers of the app (apps/backend/models/lactation-autoencoder
+in the bovi monorepo, commit f57deec) end-to-end and, for every case, records:
 
 - the HTTP response predictions (304 floats, kg)
 - the exact tensors fed to the TensorFlow model (milk, parity, events, herd_stats)
 
-Usage (from a bovi monorepo checkout with the v15 assets under
-data/models/lactation_autoencoder/versions/v15/):
-
     cd <bovi>/apps/backend/models/lactation-autoencoder
-    <bovi>/.venv/bin/python <this file> <output dir>
+    <bovi>/.venv/bin/python <this file> original <output dir>
+
+Step 2, ``zero-fill`` (run in this repo): the original app filled missing
+days in ``daily_milk`` with forward fill, backward fill or linear
+interpolation. lactationcurve now fills missing days with 0 instead, so the
+cases with missing milk (and the old fill-method cases, whose
+``imputation_method`` is now ignored) need new references. For those cases
+this step:
+
+- rebuilds the milk tensor from the raw case input with plain numpy (missing
+  days become 0, divided by 80 kg, padded or cut to 304 days), and checks that
+  every observed day still matches the original tensor exactly;
+- keeps the original events, parity and herd_stats tensors, which do not
+  depend on the fill method;
+- runs the bundled SavedModel directly on those tensors to record the new
+  predictions.
+
+It does not use lactationcurve's own preprocessing, so the tests still check
+that code against an independent reference. Cases without missing milk keep
+their step 1 references unchanged.
+
+    uv run python tests/test_data/autoencoder/generate_golden.py zero-fill
 """
 
 from __future__ import annotations
@@ -27,11 +43,9 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path.cwd()))
-
-from lactation_autoencoder.predictors.predictor import LactationPredictor  # noqa: E402
-from main import predict, predict_batch  # noqa: E402
-from schemas import AutoencoderBatchRequest, AutoencoderPredictRequest  # noqa: E402
+HERE = Path(__file__).resolve().parent
+MAX_MILK = np.float32(80.0)
+N_DAYS = 304
 
 ASSET_JSON = Path(
     "../../../../data/models/lactation_autoencoder/versions/v15/inputs/inference/json/animal_001.json"
@@ -119,7 +133,13 @@ def build_cases() -> list[dict]:
     return cases
 
 
-def main(out_dir: Path) -> None:
+def generate_original(out_dir: Path) -> None:
+    """Step 1: record references from the original monorepo implementation."""
+    sys.path.insert(0, str(Path.cwd()))
+    from lactation_autoencoder.predictors.predictor import LactationPredictor
+    from main import predict, predict_batch
+    from schemas import AutoencoderBatchRequest, AutoencoderPredictRequest
+
     captured: list[dict[str, np.ndarray]] = []
     original = LactationPredictor._prepare_inputs
 
@@ -160,5 +180,67 @@ def main(out_dir: Path) -> None:
     print(f"wrote {len(cases)} cases to {out_dir}")
 
 
+def _items(case: dict) -> list[dict]:
+    return case["body"]["items"] if case["endpoint"] == "/predict/batch" else [case["body"]]
+
+
+def _has_missing_milk(item: dict) -> bool:
+    return any(v is None or not np.isfinite(v) for v in item.get("milk", []))
+
+
+def _zero_filled_milk(milk: list[float | None]) -> np.ndarray:
+    """Milk tensor (304, 1) with missing days as 0, built without lactationcurve."""
+    values = np.array([0.0 if v is None else v for v in milk], dtype=np.float64)
+    values[~np.isfinite(values)] = 0.0
+    scaled = values.astype(np.float32) / MAX_MILK
+    out = np.zeros(N_DAYS, dtype=np.float32)
+    n = min(N_DAYS, len(scaled))
+    out[:n] = scaled[:n]
+    return out[:, None]
+
+
+def generate_zero_fill(golden_dir: Path) -> None:
+    """Step 2: new references for the cases with missing daily milk."""
+    import tensorflow as tf
+
+    cases = json.loads((golden_dir / "cases.json").read_text())
+    arrays = dict(np.load(golden_dir / "golden.npz"))
+    model_dir = HERE.parents[2] / "src" / "lactationcurve" / "fitting" / "data" / "autoencoder"
+    signature = tf.saved_model.load(str(model_dir / "model")).signatures["serving_default"]
+
+    for case in cases:
+        items = _items(case)
+        if not any(_has_missing_milk(item) for item in items):
+            continue
+        name = case["name"]
+        milk = arrays[f"{name}/milk"].copy()
+        for row, item in enumerate(items):
+            if "milk" not in item:
+                continue  # test-day records: no filling involved, keep the original
+            new = _zero_filled_milk(item["milk"])
+            observed = new[:, 0] != 0
+            # Observed days must be unchanged; only the filled days differ.
+            np.testing.assert_array_equal(new[observed], milk[row][observed])
+            milk[row] = new
+        output = signature(
+            input_11=tf.constant(milk),
+            input_12=tf.constant(arrays[f"{name}/parity"]),
+            input_13=tf.constant(arrays[f"{name}/events"].astype(np.float32)),
+            input_15=tf.constant(arrays[f"{name}/herd_stats"]),
+        )
+        scaled = next(iter(output.values())).numpy().reshape(len(items), -1)
+        arrays[f"{name}/milk"] = milk
+        arrays[f"{name}/predictions"] = (scaled * MAX_MILK).astype(np.float32).astype(np.float64)
+        print(f"{name:42s} mean={arrays[f'{name}/predictions'].mean():7.3f}")
+
+    np.savez_compressed(golden_dir / "golden.npz", **arrays)
+    print(f"updated {golden_dir / 'golden.npz'}")
+
+
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    if len(sys.argv) >= 2 and sys.argv[1] == "original":
+        generate_original(Path(sys.argv[2]))
+    elif len(sys.argv) >= 2 and sys.argv[1] == "zero-fill":
+        generate_zero_fill(Path(sys.argv[2]) if len(sys.argv) > 2 else HERE)
+    else:
+        sys.exit("usage: generate_golden.py original <output dir> | zero-fill [golden dir]")

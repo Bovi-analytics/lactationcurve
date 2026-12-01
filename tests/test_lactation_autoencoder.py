@@ -1,8 +1,9 @@
 """Tests for the lactation autoencoder (lactationcurve.fitting.lactation_autoencoder).
 
 The reference outputs in test_data/autoencoder/ were recorded from the original
-implementation in the bovi monorepo (see generate_golden.py there). Model inputs
-must match exactly; predictions within float32 rounding across CPUs.
+implementation in the bovi monorepo. Cases with missing daily milk were then
+regenerated for zero-filling (see generate_golden.py there). Model inputs must
+match exactly; predictions within float32 rounding across CPUs.
 """
 
 from __future__ import annotations
@@ -28,17 +29,7 @@ pytestmark = pytest.mark.autoencoder
 GOLDEN_DIR = Path(__file__).parent / "test_data" / "autoencoder"
 CASES = json.loads((GOLDEN_DIR / "cases.json").read_text())
 GOLDEN = np.load(GOLDEN_DIR / "golden.npz")
-# Legacy goldens use fill methods that are intentionally no longer supported.
-LEGACY_GOLDEN_CASES = [
-    case
-    for case in CASES
-    if not any(
-        value is None or not np.isfinite(value)
-        for item in case["body"].get("items", [case["body"]])
-        for value in item.get("milk", [])
-    )
-]
-CASE_IDS = [c["name"] for c in LEGACY_GOLDEN_CASES]
+CASE_IDS = [c["name"] for c in CASES]
 KNOWN_HERD = 2942694
 PRED_RTOL = 1e-5
 PRED_ATOL = 1e-4  # kg/day; CPUs round float32 differently (up to ~3e-5 seen)
@@ -49,6 +40,7 @@ def _kwargs(body: dict) -> dict:
     kwargs = dict(body)
     if "milk" in kwargs:
         kwargs["daily_milk"] = kwargs.pop("milk")
+    # The original fill methods are gone; missing days are now always 0.
     kwargs.pop("imputation_method", None)
     return kwargs
 
@@ -64,7 +56,7 @@ def _records(case: dict) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("case", LEGACY_GOLDEN_CASES, ids=CASE_IDS)
+@pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
 def test_inputs_match_original(case):
     inputs = [prepare_autoencoder_inputs(**r) for r in _records(case)]
     name = case["name"]
@@ -84,7 +76,7 @@ def model():
     return ae.load_lactation_autoencoder()
 
 
-@pytest.mark.parametrize("case", LEGACY_GOLDEN_CASES, ids=CASE_IDS)
+@pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
 def test_predictions_match_original(model, case):
     predictions = np.stack([model.predict(**r) for r in _records(case)])
     np.testing.assert_allclose(
@@ -94,7 +86,7 @@ def test_predictions_match_original(model, case):
 
 def test_batch_matches_single_predictions(model):
     records = [r for case in CASES for r in _records(case)]
-    expected = np.stack([model.predict(**record) for record in records])
+    expected = np.concatenate([GOLDEN[f"{c['name']}/predictions"] for c in CASES])
     np.testing.assert_allclose(
         model.predict_batch(records), expected, rtol=PRED_RTOL, atol=PRED_ATOL
     )
