@@ -28,7 +28,17 @@ pytestmark = pytest.mark.autoencoder
 GOLDEN_DIR = Path(__file__).parent / "test_data" / "autoencoder"
 CASES = json.loads((GOLDEN_DIR / "cases.json").read_text())
 GOLDEN = np.load(GOLDEN_DIR / "golden.npz")
-CASE_IDS = [c["name"] for c in CASES]
+# Legacy goldens use fill methods that are intentionally no longer supported.
+LEGACY_GOLDEN_CASES = [
+    case
+    for case in CASES
+    if not any(
+        value is None or not np.isfinite(value)
+        for item in case["body"].get("items", [case["body"]])
+        for value in item.get("milk", [])
+    )
+]
+CASE_IDS = [c["name"] for c in LEGACY_GOLDEN_CASES]
 KNOWN_HERD = 2942694
 PRED_RTOL = 1e-5
 PRED_ATOL = 1e-4  # kg/day; CPUs round float32 differently (up to ~3e-5 seen)
@@ -39,24 +49,14 @@ def _kwargs(body: dict) -> dict:
     kwargs = dict(body)
     if "milk" in kwargs:
         kwargs["daily_milk"] = kwargs.pop("milk")
-    if "imputation_method" in kwargs:
-        kwargs["imputation"] = kwargs.pop("imputation_method")
+    kwargs.pop("imputation_method", None)
     return kwargs
 
 
 def _records(case: dict) -> list[dict]:
     if case["endpoint"] == "/predict":
         return [_kwargs(case["body"])]
-    # The original batch endpoint applied the batch-level method to items that
-    # kept the default (forward_fill).
-    batch_method = case["body"].get("imputation_method", "forward_fill")
-    records = []
-    for item in case["body"]["items"]:
-        kwargs = _kwargs(item)
-        if kwargs.get("imputation", "forward_fill") == "forward_fill":
-            kwargs["imputation"] = batch_method
-        records.append(kwargs)
-    return records
+    return [_kwargs(item) for item in case["body"]["items"]]
 
 
 # ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ def _records(case: dict) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
+@pytest.mark.parametrize("case", LEGACY_GOLDEN_CASES, ids=CASE_IDS)
 def test_inputs_match_original(case):
     inputs = [prepare_autoencoder_inputs(**r) for r in _records(case)]
     name = case["name"]
@@ -84,7 +84,7 @@ def model():
     return ae.load_lactation_autoencoder()
 
 
-@pytest.mark.parametrize("case", CASES, ids=CASE_IDS)
+@pytest.mark.parametrize("case", LEGACY_GOLDEN_CASES, ids=CASE_IDS)
 def test_predictions_match_original(model, case):
     predictions = np.stack([model.predict(**r) for r in _records(case)])
     np.testing.assert_allclose(
@@ -94,7 +94,7 @@ def test_predictions_match_original(model, case):
 
 def test_batch_matches_single_predictions(model):
     records = [r for case in CASES for r in _records(case)]
-    expected = np.concatenate([GOLDEN[f"{c['name']}/predictions"] for c in CASES])
+    expected = np.stack([model.predict(**record) for record in records])
     np.testing.assert_allclose(
         model.predict_batch(records), expected, rtol=PRED_RTOL, atol=PRED_ATOL
     )
@@ -106,9 +106,9 @@ def test_batch_matches_single_predictions(model):
 
 
 def test_predict_from_test_day_records(model):
-    from lactationcurve.fitting import predict_lactation_autoencoder
+    from lactationcurve.fitting import fit_lactation_autoencoder
 
-    curve = predict_lactation_autoencoder([10, 40, 70, 100], [30.0, 38.0, 35.0, 32.0], parity=2)
+    curve = fit_lactation_autoencoder([10, 40, 70, 100], [30.0, 38.0, 35.0, 32.0], parity=2)
     assert curve.shape == (304,)
     assert curve.dtype == np.float32
     # Same input as the "periodic_records" reference case.
@@ -118,19 +118,19 @@ def test_predict_from_test_day_records(model):
 
 
 def test_predict_from_daily_milk_and_numpy_input(model):
-    from lactationcurve.fitting import predict_lactation_autoencoder
+    from lactationcurve.fitting import fit_lactation_autoencoder
 
-    curve = predict_lactation_autoencoder(daily_milk=np.array([25.0, np.nan, 27.0]))
+    curve = fit_lactation_autoencoder(daily_milk=np.array([25.0, np.nan, 27.0]))
     assert curve.shape == (304,)
     assert np.isfinite(curve).all()
-    curve = predict_lactation_autoencoder(np.array([10, 40]), np.array([30.0, 38.0]))
+    curve = fit_lactation_autoencoder(np.array([10, 40]), np.array([30.0, 38.0]))
     assert curve.shape == (304,)
 
 
 def test_importable_from_package_root():
     import lactationcurve
 
-    assert callable(lactationcurve.fitting.predict_lactation_autoencoder)
+    assert callable(lactationcurve.fitting.fit_lactation_autoencoder)
 
 
 def test_import_does_not_load_tensorflow():
@@ -150,21 +150,13 @@ def test_clear_error_without_tensorflow(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-class TestImputation:
-    def test_forward_fill_keeps_leading_gap(self):
-        out = ae._impute([None, 1.0, None, 3.0, None], "forward_fill")
-        np.testing.assert_array_equal(out, [np.nan, 1.0, 1.0, 3.0, 3.0])
+class TestZeroFill:
+    def test_missing_values_are_zero(self):
+        out = ae._impute([None, 1.0, np.nan, 3.0, None, np.inf, -np.inf])
+        np.testing.assert_array_equal(out, [0.0, 1.0, 0.0, 3.0, 0.0, 0.0, 0.0])
 
-    def test_backward_fill_keeps_trailing_gap(self):
-        out = ae._impute([None, 1.0, None, 3.0, None], "backward_fill")
-        np.testing.assert_array_equal(out, [1.0, 1.0, 3.0, 3.0, np.nan])
-
-    def test_linear_interpolates_and_extends_edges(self):
-        out = ae._impute([None, 1.0, None, 3.0, None], "linear")
-        np.testing.assert_array_equal(out, [1.0, 1.0, 2.0, 3.0, 3.0])
-
-    def test_all_missing_is_left_alone(self):
-        assert np.isnan(ae._impute([None, None], "linear")).all()
+    def test_all_missing_values_are_zero(self):
+        np.testing.assert_array_equal(ae._impute([None, np.nan]), [0.0, 0.0])
 
 
 class TestLookups:
@@ -197,7 +189,7 @@ class TestPrepareInputs:
         assert inputs.herd_stats.shape == (10,)
 
     def test_test_day_gaps_are_not_filled(self):
-        inputs = prepare_autoencoder_inputs([10, 20], [40.0, 40.0], imputation="linear")
+        inputs = prepare_autoencoder_inputs([10, 20], [40.0, 40.0])
         assert inputs.milk[9] == 0.5 and inputs.milk[14] == 0.0
 
     def test_test_days_outside_range_are_ignored(self):
@@ -207,10 +199,14 @@ class TestPrepareInputs:
     def test_daily_milk_scaled_padded_and_truncated(self):
         assert prepare_autoencoder_inputs(daily_milk=[40.0, None]).milk[:3].tolist() == [
             0.5,
-            0.5,
+            0.0,
             0.0,
         ]
         assert prepare_autoencoder_inputs(daily_milk=[8.0] * 400).milk.shape == (304,)
+
+    def test_daily_milk_missing_values_are_zero(self):
+        inputs = prepare_autoencoder_inputs(daily_milk=[None, 40.0, np.nan, 20.0, None])
+        np.testing.assert_array_equal(inputs.milk[:5], [0.0, 0.5, 0.0, 0.25, 0.0])
 
     def test_given_herd_stats_used_as_is(self):
         stats = [0.1 * i for i in range(10)]
@@ -231,7 +227,6 @@ class TestPrepareInputs:
             ({"daily_milk": [float("inf")]}, "non-negative"),
             ({"daily_milk": [1.0], "parity": 0}, "parity"),
             ({"daily_milk": [1.0], "herd_stats": [0.5] * 5}, "10 values"),
-            ({"daily_milk": [1.0, None], "imputation": "mean"}, "imputation"),
         ],
     )
     def test_invalid_input(self, kwargs, message):

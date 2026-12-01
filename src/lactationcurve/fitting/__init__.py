@@ -7,8 +7,8 @@ from .lactation_autoencoder import (
     autoencoder_event_codes,
     autoencoder_herd_stat_names,
     autoencoder_herd_stats,
+    fit_lactation_autoencoder,
     load_lactation_autoencoder,
-    predict_lactation_autoencoder,
     prepare_autoencoder_inputs,
 )
 from .lactation_curve_fitting import (
@@ -39,8 +39,8 @@ __all__ = [
     "autoencoder_event_codes",
     "autoencoder_herd_stat_names",
     "autoencoder_herd_stats",
+    "fit_lactation_autoencoder",
     "load_lactation_autoencoder",
-    "predict_lactation_autoencoder",
     "prepare_autoencoder_inputs",
     "ali_schaeffer_model",
     "bayesian_fit_milkbot_single_lactation",

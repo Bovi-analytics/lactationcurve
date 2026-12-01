@@ -1,4 +1,5 @@
-"""Predict full lactation curves with a pretrained autoencoder.
+"""
+Predict full lactation curves with a pretrained autoencoder.
 
 The lactation autoencoder reconstructs daily milk yield for days in milk 1-304
 from the records observed so far, the cow's events (calving, breeding, ...),
@@ -10,8 +11,8 @@ The model needs TensorFlow, which is an optional dependency:
     pip install "lactationcurve[autoencoder]"
 
 Example:
-    >>> from lactationcurve.fitting import predict_lactation_autoencoder
-    >>> curve = predict_lactation_autoencoder(
+    >>> from lactationcurve.fitting import fit_lactation_autoencoder
+    >>> curve = fit_lactation_autoencoder(
     ...     dim=[10, 40, 70, 100], milkrecordings=[30.0, 38.0, 35.0, 32.0], parity=2
     ... )
     >>> curve.shape
@@ -28,13 +29,57 @@ How the input is prepared (same as the original implementation):
 3. **Test-day records** (``dim`` + ``milkrecordings``) are placed on a 304-day
    axis of zeros. Days without a recording stay 0; they are not interpolated.
    Records outside days 1-304 are ignored.
-4. **Daily milk** (``daily_milk``): missing days (``None``/NaN) are filled with
-   the chosen ``imputation`` method on the full series. Gaps that cannot be
-   filled (e.g. before the first recording with ``forward_fill``) become 0.
+4. **Daily milk** (``daily_milk``): missing days (``None``/NaN) are replaced
+   with 0.
 5. Milk is divided by 80 kg and padded with zeros or cut to 304 days.
 
 TensorFlow is only imported when the model is first used, so importing
 ``lactationcurve`` stays fast.
+
+------------------------------------------------------------------------------------------------
+Notes:
+- The autoencoder is a form of deep learning that compresses a sequence of milk yields
+and events to a very small summary of the lactation. By doing this it makes sure that
+only the most important information is retained, which is in this case the underlying shape
+of the lactation curve.
+The model also has a decoder which converts the compressed representation back to a full
+lactation curve.
+- Because the model makes a summary of the lactation,
+missing milk yields are not very problematic as it can still make a good summary when a
+value is missing.
+That is what this autoencoder is designed for, to make a good prediction of the full lactation curve
+when parts of the lactation are missing but the overall shape is still recognizable.
+This also means that the model is not very good anymore when data gets very sparse as
+then the underlying shape might be hard to see.
+- Deep learning models are by nature not very interpretable, so it is hard to say exactly why
+the model makes the predictions it does.
+- Deep learning models are also not very good at extrapolation, so the model might not be very
+good at predicting lactations that are very different from the training data. This applies to
+lactations of different animal species, different breeds, different management systems, etc.
+The data it was trained on is from Holstein cows in Belgium and the Netherlands.
+- The lactation autoencoder was designed with a standard lactation length of 304 days.
+This means the output is always 304 days long,
+even though the lactation might be longer or shorter
+and the standard lactation length is 305 days.
+This is especially important to keep in mind when calculating the 305-day production,
+by summing the predicted milk yield values as you then come one day short.
+- The model uses default herd statistics for the herd and parity if no herd statistics are provided.
+The model fit will improve if you provide herd statistics that are
+specific to the herd and parity of the cow.
+Also inputting events will improve the model fit,
+as the model can then consider the events that happened in the lactation.
+- The unique thing of this model is
+that it is not restricted to a specific lactation curve function or shape.
+This means it is more flexible and can fit a wider range of lactation curves,
+and account for events such as breeding, disease etc.
+
+------------------------------------------------------------------------------------------------------
+Reference:
+- Liseune A., Salamone M., Van den Poel D., Van Ranst B., Hostens M., (2020)
+"Leveraging latent representations for milk yield prediction and interpolation using deep learning"
+Computers and Electronics in Agriculture, Volume 175
+[10.1016/j.compag.2020.105600](https://www.sciencedirect.com/science/article/pii/S0168169920308486)
+
 """
 
 from __future__ import annotations
@@ -47,7 +92,7 @@ from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
@@ -59,9 +104,6 @@ MAX_MILK = 80.0
 """Milk yields (kg/day) are divided by this value before going into the model."""
 
 N_HERD_STATS = 10
-
-ImputationMethod = Literal["forward_fill", "backward_fill", "linear"]
-IMPUTATION_METHODS: tuple[ImputationMethod, ...] = ("forward_fill", "backward_fill", "linear")
 
 _INSTALL_HINT = (
     "The lactation autoencoder needs TensorFlow. Install it with:\n"
@@ -156,30 +198,10 @@ def _encode_events(events: Sequence[str | None] | None) -> npt.NDArray[np.int32]
     )
 
 
-def _impute(
-    milk: Sequence[float | None], method: ImputationMethod = "forward_fill"
-) -> npt.NDArray[np.float64]:
-    """Fill missing values (None/NaN/inf) in a daily milk series.
-
-    forward_fill leaves leading gaps as NaN, backward_fill trailing gaps, and
-    linear fills edges with the nearest value. An all-missing series is
-    returned unchanged.
-    """
-    if method not in IMPUTATION_METHODS:
-        raise ValueError(f"imputation must be one of {IMPUTATION_METHODS}, got {method!r}")
+def _impute(milk: Sequence[float | None]) -> npt.NDArray[np.float64]:
+    """Replace missing values (None/NaN/inf) in a daily milk series with zero."""
     arr = np.array([np.nan if v is None else float(v) for v in milk], dtype=np.float64)
-    arr[np.isinf(arr)] = np.nan
-    missing = np.isnan(arr)
-    if not missing.any() or missing.all():
-        return arr
-
-    idx = np.arange(len(arr))
-    if method == "forward_fill":
-        return arr[np.maximum.accumulate(np.where(missing, 0, idx))]
-    if method == "backward_fill":
-        return arr[np.minimum.accumulate(np.where(missing, len(arr) - 1, idx)[::-1])[::-1]]
-    arr[missing] = np.interp(idx[missing], idx[~missing], arr[~missing])
-    return arr
+    return np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
 
 
 def _test_days_to_daily(dim: Sequence[int], milkrecordings: Sequence[float]) -> list[float]:
@@ -220,18 +242,17 @@ def prepare_autoencoder_inputs(
     parity: int = 1,
     herd_id: int | None = None,
     herd_stats: Sequence[float] | None = None,
-    imputation: ImputationMethod = "forward_fill",
 ) -> AutoencoderInputs:
     """Build the model inputs for one lactation (no TensorFlow needed).
 
-    Takes the same arguments as `predict_lactation_autoencoder`. Useful to see
+    Takes the same arguments as `fit_lactation_autoencoder`. Useful to see
     exactly what goes into the model.
 
     Returns:
         AutoencoderInputs with the milk, events, parity and herd_stats arrays.
 
     Raises:
-        ValueError: If the input is invalid (see `predict_lactation_autoencoder`).
+        ValueError: If the input is invalid (see `fit_lactation_autoencoder`).
     """
     has_test_days = dim is not None or milkrecordings is not None
     if (daily_milk is not None) == has_test_days:
@@ -253,7 +274,7 @@ def prepare_autoencoder_inputs(
             raise ValueError(
                 "daily_milk values must be non-negative numbers, or None/NaN if missing."
             )
-        filled = _impute(daily_milk, imputation)
+        filled = _impute(daily_milk)
     else:
         if dim is None or milkrecordings is None:
             raise ValueError("Test-day input requires both dim and milkrecordings.")
@@ -286,7 +307,7 @@ class LactationAutoencoder:
     """The pretrained lactation autoencoder (model version 15).
 
     Loading takes a few seconds (mostly TensorFlow start-up); create one
-    instance and reuse it, or use `predict_lactation_autoencoder`, which does
+    instance and reuse it, or use `fit_lactation_autoencoder`, which does
     that for you.
 
     Example:
@@ -322,7 +343,7 @@ class LactationAutoencoder:
     ) -> npt.NDArray[np.float32]:
         """Predict the 304-day lactation curve for one lactation.
 
-        Takes the same arguments as `predict_lactation_autoencoder`.
+        Takes the same arguments as `fit_lactation_autoencoder`.
         """
         return self.predict_inputs([prepare_autoencoder_inputs(dim, milkrecordings, **kwargs)])[0]
 
@@ -330,7 +351,7 @@ class LactationAutoencoder:
         """Predict several lactations in one model call.
 
         Args:
-            records: One dict of `predict_lactation_autoencoder` arguments per
+            records: One dict of `fit_lactation_autoencoder` arguments per
                 lactation.
 
         Returns:
@@ -371,7 +392,7 @@ def load_lactation_autoencoder() -> LactationAutoencoder:
     return _shared_model
 
 
-def predict_lactation_autoencoder(
+def fit_lactation_autoencoder(
     dim: Sequence[int] | None = None,
     milkrecordings: Sequence[float] | None = None,
     *,
@@ -380,9 +401,8 @@ def predict_lactation_autoencoder(
     parity: int = 1,
     herd_id: int | None = None,
     herd_stats: Sequence[float] | None = None,
-    imputation: ImputationMethod = "forward_fill",
 ) -> npt.NDArray[np.float32]:
-    """Predict a full lactation curve (days in milk 1-304) with the autoencoder.
+    """Fit a full lactation curve (days in milk 1-304) with the autoencoder.
 
     Give either test-day records (``dim`` + ``milkrecordings``) or a daily
     series (``daily_milk``).
@@ -399,8 +419,6 @@ def predict_lactation_autoencoder(
         herd_id: Herd identifier used to look up default herd statistics.
         herd_stats: 10 herd statistics scaled to 0-1 (order:
             `autoencoder_herd_stat_names`). Overrides the lookup by ``herd_id``.
-        imputation: How missing days in ``daily_milk`` are filled:
-            "forward_fill" (default), "backward_fill" or "linear".
 
     Returns:
         Array of 304 predicted daily milk yields (kg) for days in milk 1-304.
@@ -419,5 +437,4 @@ def predict_lactation_autoencoder(
         parity=parity,
         herd_id=herd_id,
         herd_stats=herd_stats,
-        imputation=imputation,
     )

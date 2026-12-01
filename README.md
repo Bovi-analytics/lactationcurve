@@ -7,11 +7,11 @@ using the **ICAR guideline**.
 
 > **Contact:** Meike van Leerdam, mbv32@cornell.edu
 >
-> **Authors:** Meike van Leerdam, Douwe de Kok, Judith Osei-Tete, Lucia Trapanese
+> **Authors:** Meike van Leerdam, Douwe de Kok, Judith Osei-Tete, Bart de Zoete, Lucia Trapanese
 >
 > **Initial authored:** 2025-08-12
 >
-> **Updated:** 2026-10-26
+> **Updated:** 2026-12-01
 
 ---
 
@@ -69,8 +69,7 @@ Documentation: https://bovi-analytics.github.io/lactationcurve/lactationcurve.ht
   - MilkBot
 - **Bayesian fitting of the MilkBot lactation curve model via MilkBot API**:
   - MilkBot
-- **Predicting full lactation curves with a pretrained autoencoder** (deep learning,
-  needs the optional `autoencoder` extra):
+- **Predicting full lactation curves with a pretrained autoencoder**:
   - Lactation autoencoder
 - **Calculate Lactation Curve Characteristics** — symbolic + numeric:
   - time_to_peak, peak_yield, cumulative_milk_yield, persistency
@@ -108,8 +107,7 @@ Bayesian and frequentist fitting approaches are implemented.
 **Lactation autoencoder**:
 A pretrained neural network that reconstructs daily milk yield for days in
 milk 1–304 from the records observed so far, together with the cow's events
-(calving, breeding, ...), her parity and statistics of her herd. It is not
-fitted to each lactation; instead it predicts the full curve directly.
+(calving, breeding, ...), her parity and statistics of her herd.
 See the *Lactation autoencoder* section below.
 
 Additional models available for symbolic lactation curve characteristics:
@@ -148,17 +146,18 @@ The functions below are the main tools most users need. A **lactation** means
 the milk records belonging to one cow after one calving. A **TestId** is the
 label used to keep each lactation separate.
 
-| Function | What it does | What it returns |
-|---|---|---|
-| `fit_lactation_curve` | Fits a mathematical curve to milk records and predicts milk yield for each day of the lactation. | A NumPy array of predicted daily yields. |
-| `get_lc_parameters` | Finds the numerical parameters that describe a fitted lactation-curve model. | A tuple of model parameters. |
-| `bayesian_fit_milkbot_single_lactation` | Fits the MilkBot model to one lactation using Bayesian statistics and prior knowledge. | A dictionary containing the fitted MilkBot parameters. |
-| `lactation_curve_characteristic_function` | Prepares a function for calculating a lactation-curve characteristic, such as peak yield or time to peak. | A symbolic expression, parameter names, and a callable function. |
-| `calculate_characteristic` | Calculates one lactation-curve characteristic from milk records or a fitted curve. | One number, such as peak yield, time to peak, or cumulative yield. |
-| `test_interval_method` | Estimates total milk yield by calculating the area between consecutive test days. Use this for one or more lactations in a dataframe. | A dataframe with one cumulative milk-yield total per `TestId`. |
-| `centering_date_method` | Estimates total milk yield by treating each monthly test-day yield as representative of a centered part of that calendar month. | A dataframe with one cumulative milk-yield total per `TestId`. |
-| `ISLC_method` | Estimates the total yield by using a standard lactation curve to fill in missing test days from a predefined grid. | A dataframe with one cumulative milk-yield total per `TestId`. |
-| `best_predict_method` | Estimates the total yield by using a standard lactation curve to fill in all missing test days. | A dataframe with one cumulative milk-yield total per `TestId`. |
+| Function                                    | What it does                                                                                                                          | What it returns                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `fit_lactation_curve`                     | Fits a mathematical curve to milk records and predicts milk yield for each day of the lactation.                                      | A NumPy array of predicted daily yields.                           |
+| `get_lc_parameters`                       | Finds the numerical parameters that describe a fitted lactation-curve model.                                                          | A tuple of model parameters.                                       |
+| `bayesian_fit_milkbot_single_lactation`   | Fits the MilkBot model to one lactation using Bayesian statistics and prior knowledge.                                                | A dictionary containing the fitted MilkBot parameters.             |
+| `fit_lactation_autoencoder`               | Fits a pretrained autoencoder to a lactation, predicting the full lactation curve.                                                    | A NumPy array of predicted daily yields up to 304 days.            |
+| `lactation_curve_characteristic_function` | Prepares a function for calculating a lactation-curve characteristic, such as peak yield or time to peak.                             | A symbolic expression, parameter names, and a callable function.   |
+| `calculate_characteristic`                | Calculates one lactation-curve characteristic from milk records or a fitted curve.                                                    | One number, such as peak yield, time to peak, or cumulative yield. |
+| `test_interval_method`                    | Estimates total milk yield by calculating the area between consecutive test days. Use this for one or more lactations in a dataframe. | A dataframe with one cumulative milk-yield total per `TestId`.   |
+| `centering_date_method`                   | Estimates total milk yield by treating each monthly test-day yield as representative of a centered part of that calendar month.       | A dataframe with one cumulative milk-yield total per `TestId`.   |
+| `ISLC_method`                             | Estimates the total yield by using a standard lactation curve to fill in missing test days from a predefined grid.                    | A dataframe with one cumulative milk-yield total per `TestId`.   |
+| `best_predict_method`                     | Estimates the total yield by using a standard lactation curve to fill in all missing test days.                                       | A dataframe with one cumulative milk-yield total per `TestId`.   |
 
 For the dataframe-based methods, the result usually has two columns:
 `TestId` identifies the lactation, and `LactationMilkYield` contains the
@@ -243,30 +242,30 @@ period to capture the curve's shape accurately.
 
 ## Lactation autoencoder
 
-The autoencoder needs TensorFlow, which is an optional dependency:
+The autoencoder needs TensorFlow, which is an optional dependency that can be
+installed with the `autoencoder` extra:
 
 ```bash
 pip install "lactationcurve[autoencoder]"
 ```
 
 ```python
-from lactationcurve.fitting import predict_lactation_autoencoder
+from lactationcurve.fitting import fit_lactation_autoencoder
 
 # Test-day records
-curve = predict_lactation_autoencoder(
+curve = fit_lactation_autoencoder(
     dim=[10, 40, 70, 100], milkrecordings=[30.0, 38.0, 35.0, 32.0], parity=2
 )
 curve.shape  # (304,): predicted milk yield (kg) for days in milk 1-304
 
 # Or a daily series, with None/NaN for missing days
-curve = predict_lactation_autoencoder(daily_milk=[22.0, 25.5, None, 28.1], parity=1)
+curve = fit_lactation_autoencoder(daily_milk=[22.0, 25.5, None, 28.1], parity=1)
 ```
 
 Optional arguments: `events` (daily event names such as `"calving"` or
-`"breeding"`), `herd_id` (to look up default herd statistics), `herd_stats`
-(10 herd statistics scaled to 0–1, overriding the lookup) and `imputation`
-(how gaps in `daily_milk` are filled: `"forward_fill"`, `"backward_fill"` or
-`"linear"`).
+`"breeding"`), `herd_id` (to look up default herd statistics), and `herd_stats`
+(10 herd statistics scaled to 0–1, overriding the lookup). Missing values in
+`daily_milk` are replaced with zero.
 
 The model loads on first use (a few seconds, mostly TensorFlow start-up) and is
 reused afterwards. Use `LactationAutoencoder().predict_batch([...])` to predict
@@ -301,11 +300,22 @@ If you use the Bayesian fitting functionality that relies on the MilkBot API,
 please also cite:
 
 *Ehrlich, J. L. (2013). Quantifying inter-group variability in lactation curve
-shape and magnitude with the MilkBot lactation model. PeerJ 1, e54.*
+shape and magnitude with the MilkBot lactation model. [PeerJ 1, e54.]([https://doi.org/10.7717/peerj.54]())*
 
-https://doi.org/10.7717/peerj.54
+[https://doi.org/10.7717/peerj.54]()
+
+
+If you use the lactation autoencoder functionality, please also cite the following paper:
+
+*Liseune A., Salamone M., Van den Poel D., Van Ranst B., Hostens M., (2020)
+"Leveraging latent representations for milk yield prediction and
+interpolation using deep learning"
+Computers and Electronics in Agriculture, Volume 175
+[[10.1016/j.compag.2020.105600]]((https://www.sciencedirect.com/science/article/pii/S0168169920308486))*
+
 
 If you use the 305-day yield calculation methods based on the ICAR guideline,
+
 please also cite:
 
 **Best Predict method:** VanRaden, P. M. (1997). Lactation yields and
