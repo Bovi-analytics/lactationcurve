@@ -28,10 +28,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from lactationcurve.characteristics import best_predict as best_predict_module
 from lactationcurve.characteristics.best_predict import (
+    COV_MATRIX,
+    STANDARD_CURVE,
     best_predict_method,
     best_predict_method_single_lactation,
     build_covariance_matrix,
+    center_lactation_data,
+    fit_standard_lc,
     pivot_milk_recordings_to_matrix,
     preprocess_measured_data,
 )
@@ -48,6 +53,18 @@ def standard_curve() -> np.ndarray:
 def identity_covariance() -> np.ndarray:
     """Return identity covariance matrix used in deterministic unit tests."""
     return np.eye(305)
+
+
+@pytest.fixture
+def constant_yield_df() -> pd.DataFrame:
+    """Return two complete 10 kg/day reference lactations with notebook headers."""
+    return pd.DataFrame(
+        {
+            "TestId": np.repeat([1, 2], 305),
+            "days_in_milk": np.tile(np.arange(1, 306), 2),
+            "milk_yield": 10.0,
+        }
+    )
 
 
 @pytest.mark.utility
@@ -118,6 +135,22 @@ class TestUtilityFunctions:
         assert np.allclose(cov, expected)
         assert np.allclose(cov, cov.T)
         assert np.allclose(np.diag(cov), np.ones(4))
+
+    @pytest.mark.parametrize(
+        ("day_mean_method", "expected"),
+        [
+            ("standard_lc", [[2.0, np.nan], [-2.0, 2.0]]),
+            ("data", [[2.0, np.nan], [-2.0, 0.0]]),
+        ],
+    )
+    def test_center_lactation_data_preserves_missing_values(self, day_mean_method, expected):
+        """Both centering strategies retain missing records."""
+        milk_matrix = np.array([[12.0, np.nan], [8.0, 14.0]])
+        standard_curve = np.array([10.0, 12.0])
+
+        centered = center_lactation_data(milk_matrix, standard_curve, day_mean_method)
+
+        np.testing.assert_allclose(centered, expected, equal_nan=True)
 
     def test_standardize_lactation_columns_renames_and_filters_rows(self):
         """Standardization should accept aliased column names and filter DIM > 305."""
@@ -261,7 +294,7 @@ class TestPredictionFunctions:
         assert result["LactationMilkYield"].iloc[0] == 3053.0
 
     def test_best_predict_method_uses_defaults_when_no_curve_or_covariance_passed(self):
-        """Main API should run with module defaults when optional args are omitted."""
+        """Omitting the fit flag agrees with False and the explicit package defaults."""
         df = pd.DataFrame(
             {
                 "DaysInMilk": [1, 2],
@@ -270,40 +303,145 @@ class TestPredictionFunctions:
         )
 
         result = best_predict_method(df)
+        explicit_false = best_predict_method(df, fit_standard_lc_from_data=False)
+        explicit_defaults = best_predict_method(
+            df, standard_lc=STANDARD_CURVE, covariance_matrix=COV_MATRIX
+        )
 
         assert list(result.columns) == ["TestId", "LactationMilkYield"]
-        assert len(result) == 1
+        assert result["TestId"].tolist() == [0]
         assert np.isfinite(result["LactationMilkYield"]).all()
+        pd.testing.assert_frame_equal(result, explicit_false)
+        pd.testing.assert_frame_equal(result, explicit_defaults)
 
     def test_best_predict_method_fit_from_reference_requires_reference_df(self):
-        """Fit-from-reference mode should fail fast when no reference dataframe is supplied."""
-        df = pd.DataFrame(
-            {
-                "DaysInMilk": [1, 2],
-                "MilkingYield": [11.0, 12.0],
-            }
-        )
+        """Requesting a fit with no reference should report the missing argument."""
+        df = pd.DataFrame({"DaysInMilk": [1, 2], "MilkingYield": [11.0, 12.0]})
 
         with pytest.raises(
-            ValueError, match="Provide reference_df to fit your own standard lactation curve."
+            ValueError,
+            match=r"^Provide reference_df to fit your own standard lactation curve\.$",
         ):
-            best_predict_method(df, fit_standard_lc_from_data=True)
+            best_predict_method(df, fit_standard_lc_from_data=True, reference_df=None)
 
-    def test_best_predict_method_rejects_string_reference_df(self):
-        """Fit-from-reference mode should require an actual pandas DataFrame."""
+    @pytest.mark.parametrize("fit_standard_lc_from_data", [False, True])
+    def test_best_predict_method_rejects_string_reference_df(self, fit_standard_lc_from_data):
+        """Reference data must be a pandas DataFrame."""
+        df = pd.DataFrame({"DaysInMilk": [1, 2], "MilkingYield": [11.0, 12.0]})
+
+        with pytest.raises(TypeError, match=r"^reference_df must be a pandas DataFrame\.$"):
+            best_predict_method(
+                df,
+                fit_standard_lc_from_data=fit_standard_lc_from_data,
+                reference_df=cast(pd.DataFrame, "cowsarefun"),
+            )
+
+    def test_best_predict_method_complete_target_returns_observed_sum(self, constant_yield_df):
+        """A complete target includes DIM 305 and reproduces the observed total."""
         df = pd.DataFrame(
             {
-                "DaysInMilk": [1, 2],
-                "MilkingYield": [11.0, 12.0],
+                "TestId": 7,
+                "days_in_milk": np.arange(1, 306),
+                "milk_yield": STANDARD_CURVE,
             }
         )
 
-        with pytest.raises(TypeError, match="reference_df must be a pandas DataFrame"):
-            best_predict_method(
-                df,
-                fit_standard_lc_from_data=True,
-                reference_df=cast(pd.DataFrame, "data"),
+        result = best_predict_method(
+            df,
+            days_in_milk_col="days_in_milk",
+            milking_yield_col="milk_yield",
+            test_id_col="TestId",
+            fit_standard_lc_from_data=True,
+            reference_df=constant_yield_df,
+        )
+
+        assert result["TestId"].tolist() == [7]
+        assert result["LactationMilkYield"].iloc[0] == pytest.approx(10466.480522, rel=0, abs=1e-3)
+
+    @pytest.mark.parametrize("fit_standard_lc_from_data", [False, True])
+    def test_best_predict_method_fits_reference_curve_and_projects_sparse_deviations(
+        self,
+        monkeypatch,
+        constant_yield_df,
+        standard_curve,
+        identity_covariance,
+        fit_standard_lc_from_data,
+    ):
+        """Route the fitted inputs into prediction and check the projected yields."""
+        df = pd.DataFrame(
+            {
+                "TestId": [7, 7, 8],
+                "days_in_milk": [1, 30, 305],
+                "milk_yield": [14.0, 8.0, 13.0],
+            }
+        )
+        identity_covariance[0, 304] = identity_covariance[304, 0] = 0.5
+        expected_reference_df = standardize_lactation_columns(
+            constant_yield_df,
+            days_in_milk_col="days_in_milk",
+            milking_yield_col="milk_yield",
+            test_id_col="TestId",
+        )
+        assert expected_reference_df["DaysInMilk"].max() == 305
+        fit_calls = []
+
+        def fit_curve(reference_df):
+            fit_calls.append("curve")
+            pd.testing.assert_frame_equal(reference_df, expected_reference_df)
+            return standard_curve
+
+        def fit_covariance(reference_df, standard_lc):
+            fit_calls.append("covariance")
+            pd.testing.assert_frame_equal(reference_df, expected_reference_df)
+            np.testing.assert_array_equal(standard_lc, standard_curve)
+            return {"B_hat": identity_covariance}
+
+        monkeypatch.setattr(best_predict_module, "fit_standard_lc", fit_curve)
+        monkeypatch.setattr(best_predict_module, "fit_autocorrelation_matrix", fit_covariance)
+
+        result = best_predict_method(
+            df,
+            days_in_milk_col="days_in_milk",
+            milking_yield_col="milk_yield",
+            test_id_col="TestId",
+            fit_standard_lc_from_data=fit_standard_lc_from_data,
+            reference_df=constant_yield_df,
+        )
+
+        assert fit_calls == ["curve", "covariance"]
+        assert result["TestId"].tolist() == [7, 8]
+        # Baseline 3050 kg plus observed deviations and half the correlated deviation.
+        assert result["LactationMilkYield"].tolist() == pytest.approx(
+            [3054.0, 3054.5], rel=0, abs=1e-9
+        )
+
+    def test_best_predict_method_uses_supplied_covariance_with_reference(
+        self, constant_yield_df, identity_covariance
+    ):
+        """Fit the baseline from the reference and use the caller's covariance."""
+        df = pd.DataFrame({"TestId": [7, 7], "days_in_milk": [1, 305], "milk_yield": [14.0, 8.0]})
+        identity_covariance[0, 1] = identity_covariance[1, 0] = 0.25
+
+        result = best_predict_method(
+            df,
+            days_in_milk_col="days_in_milk",
+            milking_yield_col="milk_yield",
+            covariance_matrix=identity_covariance,
+            reference_df=constant_yield_df,
+        )
+
+        fitted_curve = fit_standard_lc(
+            standardize_lactation_columns(
+                constant_yield_df,
+                days_in_milk_col="days_in_milk",
+                milking_yield_col="milk_yield",
             )
+        )
+        day_1_deviation = 14.0 - fitted_curve[0]
+        day_305_deviation = 8.0 - fitted_curve[-1]
+        # Day 2 receives a quarter of the deviation observed on day 1.
+        expected = fitted_curve.sum() + 1.25 * day_1_deviation + day_305_deviation
+        assert result["LactationMilkYield"].iloc[0] == pytest.approx(expected, rel=0, abs=1e-8)
 
 
 class TestIntegration:

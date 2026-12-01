@@ -24,4 +24,7 @@ site/
 *.swp
 *.swo
 .DS_Store
+
+#test notebooks for development
 tests/test_lactation_curve_characteristics.py
+notebooks/trouble_shoot_best_pred.ipynb
