@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The lactation autoencoder (lactationcurve.fitting.predict_lactation_autoencoder)
+# The lactation autoencoder (lactationcurve.fitting.fit_lactation_autoencoder)
 autoencoder = ["tensorflow>=2.19"]
 
 [dependency-groups]

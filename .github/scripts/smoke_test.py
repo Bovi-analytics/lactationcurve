@@ -43,9 +43,9 @@ try:
 except ImportError:
     print("tensorflow not installed: skipping the autoencoder prediction")
 else:
-    from lactationcurve.fitting import predict_lactation_autoencoder
+    from lactationcurve.fitting import fit_lactation_autoencoder
 
-    curve = predict_lactation_autoencoder([10, 40, 70, 100], [30.0, 38.0, 35.0, 32.0], parity=2)
+    curve = fit_lactation_autoencoder([10, 40, 70, 100], [30.0, 38.0, 35.0, 32.0], parity=2)
     assert curve.shape == (304,), curve.shape
     # Reference value from tests/test_data/autoencoder ("periodic_records" case)
     assert abs(float(curve.mean()) - 28.664) < 0.01, curve.mean()
