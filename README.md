@@ -36,13 +36,13 @@ cumulative yield, and persistency.
 The package can be integrated into analytical workflows to calculate 305-day
 yields, fit and compare lactation curves, and derive key lactation
 characteristics through a single function call. These functionalities are
-supported through an [interactive website](https://bovi-analytics.github.io/bovi/)
-and an openly available [GitHub repository](https://github.com/Bovi-analytics/bovi).
+supported through an [interactive website](https://bovi-analytics.github.io/lactationcurve/)
+and an openly available [GitHub repository](https://github.com/Bovi-analytics/lactationcurve).
 
 We encourage everyone to use, test, and contribute to the package, which is
 available under the AGPL-3.0-or-later license. For bug reports or feature
 requests, please submit them on the
-[GitHub issues page](https://github.com/Bovi-analytics/bovi/issues) or contact
+[GitHub issues page](https://github.com/Bovi-analytics/lactationcurve/issues) or contact
 us directly via [email](mailto:mbv32@cornell.edu).
 
 ---
@@ -53,7 +53,7 @@ us directly via [email](mailto:mbv32@cornell.edu).
 pip install lactationcurve
 ```
 
-Documentation: https://bovi-analytics.github.io/bovi/lactationcurve.html
+Documentation: https://bovi-analytics.github.io/lactationcurve/lactationcurve.html
 
 ## What can this package do?
 
@@ -122,7 +122,7 @@ The package is organized into three main modules:
 3. `lactationcurve.preprocessing`
 
 Generated API documentation is available at
-[bovi-analytics.github.io/bovi/lactationcurve.html](https://bovi-analytics.github.io/bovi/lactationcurve.html).
+[bovi-analytics.github.io/lactationcurve/lactationcurve.html](https://bovi-analytics.github.io/lactationcurve/lactationcurve.html).
 
 ---
 
@@ -228,7 +228,7 @@ period to capture the curve's shape accurately.
 ## Tutorials
 
 Hands-on programming example notebooks are available in the
-[GitHub tutorials and example notebooks](https://github.com/Bovi-analytics/bovi/tree/main/notebooks).
+[GitHub tutorials and example notebooks](https://github.com/Bovi-analytics/lactationcurve/tree/main/notebooks).
 They demonstrate how to import the package, fit lactation curves, calculate
 305-day yields, and derive lactation curve characteristics.
 
@@ -296,4 +296,4 @@ published to TestPyPI from Actions → Release → Run workflow.
 
 ## License
 
-[GNU AGPLv3 License](https://github.com/Bovi-analytics/bovi/blob/main/LICENSE)
+[GNU AGPLv3 License](https://github.com/Bovi-analytics/lactationcurve/blob/main/LICENSE)

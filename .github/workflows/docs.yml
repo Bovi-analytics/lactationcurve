@@ -1,7 +1,7 @@
 name: Docs
 
 # Builds the pdoc site and deploys it to GitHub Pages
-# (https://bovi-analytics.github.io/bovi/lactationcurve.html).
+# (https://bovi-analytics.github.io/lactationcurve/lactationcurve.html).
 # Runs after every release (called by release.yml) or manually.
 
 on:
@@ -28,7 +28,7 @@ jobs:
           uv run --with pdoc pdoc lactationcurve
           --output-dir site
           --docformat google
-          --logo https://raw.githubusercontent.com/Bovi-analytics/bovi/main/docs/logo.png
+          --logo https://raw.githubusercontent.com/Bovi-analytics/lactationcurve/main/docs/logo.png
           --logo-link https://bovi-analytics.org
           --footer-text "Lactation Curve Package – Bovi-Analytics lab"
           --template-directory docs

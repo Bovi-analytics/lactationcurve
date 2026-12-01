@@ -124,7 +124,7 @@ using the **ICAR guideline**.
   lactation curves, and derive key lactation characteristics through a
   single function call. These functionalities are further supported
   through an interactive website and an openly available [GitHub
-  repository](https://github.com/Bovi-analytics/bovi).
+  repository](https://github.com/Bovi-analytics/lactationcurve).
   In addition, the project includes an online validation
   platform that enables users to use standardized lactation data to
   compare self-estimated 305-day yields against both reference
@@ -136,7 +136,7 @@ using the **ICAR guideline**.
   updating the package to ensure it remains a valuable resource
   for the dairy industry and research community.
   For bug reports or feature requests, please submit them on the
-  [GitHub issues page](https://github.com/Bovi-analytics/bovi/issues)
+  [GitHub issues page](https://github.com/Bovi-analytics/lactationcurve/issues)
   or contact us directly via [email](mbv32@cornell.edu).
 
 ---
@@ -336,27 +336,27 @@ period to capture the curve's shape accurately.
 ## Tutorials
 
 Hands-on programming example notebooks are available through
-*[GitHub tutorials and example notebooks](https://github.com/Bovi-analytics/bovi/tree/main/notebooks)*.
+*[GitHub tutorials and example notebooks](https://github.com/Bovi-analytics/lactationcurve/tree/main/notebooks)*.
 The tutorials will guide you through how to work with the package,
 including how to import the package, fit lactation curves,
 calculate 305-day yields, and derive lactation curve characteristics.
 
 Available tutorials:
 
-- [`lactationcurve_pip_tutorial.ipynb`](https://github.com/Bovi-analytics/bovi/blob/main/notebooks/lactationcurve_pip_tutorial.ipynb):
+- [`lactationcurve_pip_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/lactationcurve_pip_tutorial.ipynb):
   install the package, fit lactation curves, calculate characteristics,
   and apply the Test Interval Method.
-- [`test_interval_method_tutorial.ipynb`](https://github.com/Bovi-analytics/bovi/blob/main/notebooks/test_interval_method_tutorial.ipynb):
+- [`test_interval_method_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/test_interval_method_tutorial.ipynb):
   calculate cumulative yield with the Test Interval Method and explore
   its settings.
-- [`centering_date_method_tutorial.ipynb`](https://github.com/Bovi-analytics/bovi/blob/main/notebooks/centering_date_method_tutorial.ipynb):
+- [`centering_date_method_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/centering_date_method_tutorial.ipynb):
   calculate cumulative yield with the Centering Date Method for monthly
   test-day records.
-- [`interpolation_using_standard_lactation_curve_tutorial.ipynb`](https://github.com/Bovi-analytics/bovi/blob/main/notebooks/interpolation_using_standard_lactation_curve_tutorial.ipynb):
+- [`interpolation_using_standard_lactation_curve_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/interpolation_using_standard_lactation_curve_tutorial.ipynb):
   calculate cumulative yield with the Interpolation Using Standard Lactation Curves method,
   fill gaps with standard lactation curves, compare interpolation methods,
   and use the method with your own data.
-- [`best_predict_tutorial.ipynb`](https://github.com/Bovi-analytics/bovi/blob/main/notebooks/best_predict_tutorial.ipynb):
+- [`best_predict_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/best_predict_tutorial.ipynb):
   calculate cumulative yield with the best predict method, explore settings,
   and use the method with your own data.
 
@@ -405,7 +405,7 @@ Cow Testing Association Letter No. 1. Washington, DC.
 
 ## License
 
-[GNU AGPLv3 License](https://github.com/Bovi-analytics/bovi/blob/main/LICENSE)
+[GNU AGPLv3 License](https://github.com/Bovi-analytics/lactationcurve/blob/main/LICENSE)
 
 ---
 
