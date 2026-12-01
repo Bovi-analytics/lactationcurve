@@ -398,6 +398,10 @@ Available tutorials:
 - [`best_predict_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/best_predict_tutorial.ipynb):
   calculate cumulative yield with the best predict method, explore settings,
   and use the method with your own data.
+- [`lactation_autoencoder_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/lactation_autoencoder_tutorial.ipynb):
+  predict full lactation curves with the pretrained lactation autoencoder:
+  load the model, fit test-day records or daily milk, and add events, parity
+  and herd statistics.
 
 
 ---
