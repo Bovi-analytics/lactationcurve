@@ -497,34 +497,26 @@ def best_predict_method_single_lactation(
 
 def best_predict_method(
     df: pd.DataFrame,
-    standard_lc: np.ndarray = STANDARD_CURVE,
+    standard_lc: np.ndarray | None = None,
     days_in_milk_col: str | None = None,
     milking_yield_col: str | None = None,
     test_id_col: str | None = None,
     default_test_id: int = 0,
-    covariance_matrix: np.ndarray | None = COV_MATRIX,
+    covariance_matrix: np.ndarray | None = None,
     fit_standard_lc_from_data: bool = False,
     reference_df: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Apply best prediction to one or more lactations.
 
-    By default this function uses the package-provided standard curve and covariance matrix.
-    But it is also possible to provide your own standard curve and covariance matrix,
-    for example when you want to fit these ingredients from your own reference population.
-    This can be done in two ways: either by fitting the covariance matrix and standard curve
-    directly from a reference dataset by providing a pandas dataframe at 'reference_df ='
-    when ``fit_standard_lc_from_data`` is True.
-    Alternative for customization is to set standard_lc_305 and covariance_matrix
-    directly in the function call.
+    Providing ``reference_df`` fits any missing prediction inputs once for all
+    target lactations. Without a reference dataframe, missing inputs use the
+    package defaults.
 
     Args:
         df: Input observations. If ``TestId`` is missing, all rows are treated
             as one lactation.
-        standard_lc: Expected daily milk yield lactation curve on days 1..305.
-            If not provided, the package's default curve is used.
-            Or fit your own standard curve from a reference dataset by
-            providing a pandas dataframe at 'reference_df ='
-            when ``fit_standard_lc_from_data`` is True.
+        standard_lc: Expected daily milk yield on days 1..305. If omitted
+            and a reference is given, fit the baseline from the reference data.
         days_in_milk_col: Optional input column name for days in milk. If
             provided, it is mapped to ``DaysInMilk``.
         milking_yield_col: Optional input column name for milk yield. If
@@ -533,23 +525,22 @@ def best_predict_method(
             If provided, it is mapped to ``TestId``.
         default_test_id: Fallback test id used when no test-id column is
             available.
-        covariance_matrix: Optional prefit covariance matrix. If omitted,
-            the default matrix is used or
-             ``reference_df`` can be used to fit one for your own data.
-        fit_standard_lc_from_data: Whether to fit covariance information from
-            ``reference_df`` instead of using a provided covariance matrix.
-        reference_df: Reference dataframe used when ``covariance_matrix`` and
-            ``standard_lc`` are not provided and ``fit_standard_lc_from_data``
-            is True.
+        covariance_matrix: Optional prefit covariance matrix. If omitted and
+            a reference is given, estimate it from reference deviations around
+            the selected standard curve.
+        fit_standard_lc_from_data: If True, require a reference dataframe.
+            Providing ``reference_df`` enables fitting even when this flag is False.
+        reference_df: Reference milk recordings used to fit the standard curve
+            and covariance matrix when those inputs are omitted.
 
     Returns:
         Dataframe with columns ``TestId`` and ``LactationMilkYield``.
 
     Raises:
-        ValueError: If neither ``covariance_matrix`` nor ``reference_df`` is
-            provided.
+        ValueError: If ``fit_standard_lc_from_data`` is True and no reference
+            dataframe is provided, or if fitting needs a reference with valid records.
+        TypeError: If ``reference_df`` is provided and is not a pandas DataFrame.
     """
-    # Standardize columns and filter DIM <= 305
     df = standardize_lactation_columns(
         df,
         days_in_milk_col=days_in_milk_col,
@@ -559,25 +550,39 @@ def best_predict_method(
         max_dim=305,
     )
 
-    # Fit covariance if not provided
-    if fit_standard_lc_from_data:
-        if reference_df is None:
-            raise ValueError("Provide reference_df to fit your own standard lactation curve.")
+    if fit_standard_lc_from_data and reference_df is None:
+        raise ValueError("Provide reference_df to fit your own standard lactation curve.")
+    if reference_df is not None:
         if not isinstance(reference_df, pd.DataFrame):
             raise TypeError("reference_df must be a pandas DataFrame.")
-        reference_df = standardize_lactation_columns(
-            reference_df,
-            days_in_milk_col=days_in_milk_col,
-            milking_yield_col=milking_yield_col,
-            test_id_col=test_id_col,
-            default_test_id=default_test_id,
-            max_dim=305,
-        )
-        covariance_matrix = cast(
-            np.ndarray, fit_autocorrelation_matrix(reference_df, standard_lc)["B_hat"]
-        )
+        if standard_lc is None or covariance_matrix is None:
+            reference_df = standardize_lactation_columns(
+                reference_df,
+                days_in_milk_col=days_in_milk_col,
+                milking_yield_col=milking_yield_col,
+                test_id_col=test_id_col,
+                default_test_id=default_test_id,
+                max_dim=305,
+            )
+            reference_df = reference_df.loc[
+                reference_df["DaysInMilk"].between(1, 305)
+                & np.isfinite(reference_df["MilkingYield"])
+            ]
+            if reference_df.empty:
+                raise ValueError(
+                    "reference_df must contain valid milk yields on days 1 through 305."
+                )
+            if standard_lc is None:
+                standard_lc = fit_standard_lc(reference_df)
+            if covariance_matrix is None:
+                covariance_matrix = cast(
+                    np.ndarray, fit_autocorrelation_matrix(reference_df, standard_lc)["B_hat"]
+                )
 
-    covariance_matrix_array = cast(np.ndarray, covariance_matrix)
+    if standard_lc is None:
+        standard_lc = STANDARD_CURVE
+    if covariance_matrix is None:
+        covariance_matrix = COV_MATRIX
 
     df = df.copy()
 
@@ -587,7 +592,7 @@ def best_predict_method(
         pred = best_predict_method_single_lactation(
             lactation,
             standard_lc,
-            covariance_matrix_array,
+            covariance_matrix,
         )
         results.append({"TestId": test_id, "LactationMilkYield": pred})
 
