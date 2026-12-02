@@ -114,7 +114,8 @@ References
 ---------
 Wilmink, J. B. M. (1987).
 Comparison of different methods of predicting 305-day milk yield using means
-calculated from within-herd lactation curves. Livestock Production Science,
+calculated from within-herd lactation curves.
+Livestock Production Science,
 17, 1-17.
 
 Wilmink, J. B. M. (1987).

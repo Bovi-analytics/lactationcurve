@@ -20,12 +20,17 @@ dependencies = [
     "bestpred>=0.3.1",
 ]
 
+[project.optional-dependencies]
+# The lactation autoencoder (lactationcurve.fitting.fit_lactation_autoencoder)
+autoencoder = ["tensorflow>=2.19"]
+
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.1.0",
     "python-dotenv>=1.0.0",
     "pdoc>=16.0.0",
+    "lactationcurve[autoencoder]",
     "ipykernel>=7.4.0",
 ]
 
@@ -47,7 +52,10 @@ git_describe_command = "git describe --dirty --tags --long --match 'lactationcur
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/lactationcurve"]
-artifacts = ["src/lactationcurve/characteristics/data/*"]
+artifacts = [
+    "src/lactationcurve/characteristics/data/*",
+    "src/lactationcurve/fitting/data/**/*",
+]
 
 [tool.ruff]
 target-version = "py312"
@@ -76,6 +84,7 @@ markers = [
     "realistic: Realistic-data tests",
     "representation: Standard representation builder tests",
     "utility: Utility helper tests",
+    "autoencoder: Lactation autoencoder tests (model tests need TensorFlow)",
 ]
 
 [tool.semantic_release]

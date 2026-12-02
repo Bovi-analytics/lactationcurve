@@ -30,6 +30,11 @@ _core_functions_table = "\n".join(
             "dictionary containing the fitted MilkBot parameters. |"
         ),
         (
+            "| `fit_lactation_autoencoder` | Fits a pretrained autoencoder to a "
+            "lactation, predicting the full lactation curve. | A NumPy "
+            "array of predicted daily yields up to 304 days. |"
+        ),
+        (
             "| `lactation_curve_characteristic_function` | Prepares a function "
             "for calculating a lactation-curve characteristic, such as peak "
             "yield or time to peak. | A symbolic expression, parameter names, "
@@ -75,11 +80,11 @@ using the **ICAR guideline**.
 
 > **Contact:** Meike van Leerdam, mbv32@cornell.edu
 >
-> **Authors:** Meike van Leerdam, Douwe de Kok, Judith Osei-Tete, Lucia Trapanese
+> **Authors:** Meike van Leerdam, Douwe de Kok, Judith Osei-Tete, Bart de Zoete, Lucia Trapanese
 
 > **Initial authored:** 2025‑08‑12
 
-> **Updated:** 2026-10-26
+> **Updated:** 2026-12-01
 
 ---
   Lactation curves are widely used in dairy science to model milk production
@@ -149,6 +154,8 @@ using the **ICAR guideline**.
   - MilkBot
 - **Bayesian fitting of the MilkBot lactation curve model via MilkBot API**:
   - MilkBot
+- **Predicting full lactation curves with a pretrained autoencoder**:
+  - Lactation autoencoder
 - **Calculate Lactation Curve Characteristics** — symbolic + numeric:
   - time_to_peak, peak_yield, cumulative_milk_yield, persistency
 - **Calculate cumulative milk yield over a lactation period**:
@@ -190,6 +197,11 @@ onset, growth rate, and decay.
 Both Bayesian and frequentist fitting approaches are implemented for the
 MilkBot model, allowing users to choose between traditional optimization
 methods and a probabilistic framework that incorporates prior knowledge.
+
+**Lactation autoencoder**:
+A pretrained neural network that reconstructs daily milk yield for days in
+milk 1–304 from the records observed so far, together with the cow's events
+(calving, breeding, ...), her parity and statistics of her herd. 
 
 Additional models available for a.o. symbolic lactation curve
 characteristics (LCC) derivations:
@@ -333,6 +345,33 @@ period to capture the curve's shape accurately.
 
 ---
 
+## Lactation autoencoder
+
+The autoencoder needs TensorFlow, which is an optional dependency 
+which can be installed with the `autoencoder` extra:
+
+```bash
+pip install "lactationcurve[autoencoder]"
+```
+
+And than imported in your code as follows:
+```python
+from lactationcurve.fitting import fit_lactation_autoencoder
+
+```
+
+Optional arguments: `events` (daily event names such as `"calving"` or
+`"breeding"`), `herd_id` (to look up default herd statistics), and `herd_stats`
+(10 herd statistics scaled to 0–1, overriding the lookup). Missing values in
+`daily_milk` are replaced with zero.
+
+The model loads on first use (a few seconds, mostly TensorFlow start-up) and is
+reused afterwards. Use `LactationAutoencoder().predict_batch([...])` to predict
+many lactations in one call, and `prepare_autoencoder_inputs(...)` to see
+exactly what goes into the model.
+
+---
+
 ## Tutorials
 
 Hands-on programming example notebooks are available through
@@ -359,6 +398,10 @@ Available tutorials:
 - [`best_predict_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/best_predict_tutorial.ipynb):
   calculate cumulative yield with the best predict method, explore settings,
   and use the method with your own data.
+- [`lactation_autoencoder_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/lactation_autoencoder_tutorial.ipynb):
+  predict full lactation curves with the pretrained lactation autoencoder:
+  load the model, fit test-day records or daily milk, and add events, parity
+  and herd statistics.
 
 
 ---
@@ -378,6 +421,14 @@ on the MilkBot API, please also cite the following paper:
 in lactation curve shape and magnitude with the MilkBot
 lactation model. PeerJ 1, e54.
 https://doi.org/10.7717/peerj.54*
+
+If you use the lactation autoencoder functionality, please also cite the following paper:
+- Liseune A., Salamone M., Van den Poel D., Van Ranst B., Hostens M., (2020)
+"Leveraging latent representations for milk yield prediction and 
+interpolation using deep learning"
+Computers and Electronics in Agriculture, Volume 175
+[10.1016/j.compag.2020.105600]
+(https://www.sciencedirect.com/science/article/pii/S0168169920308486)
 
 If you use the 305-day yield calculation methods based on the ICAR guideline,
 please also cite the following paper:
