@@ -13,7 +13,8 @@ curve for each of the four traits **jointly**, by combining
 
 Test-day records are weighted by their relative (co)variances, so a record with
 a large residual variance counts less than a precise one. Because the
-estimation is Bayesian (the standard curve acts as the prior), the method
+estimation is Bayesian (empirical Bayes / BLUP: the standard curve acts as the
+prior), the method
 
 - handles long and irregular intervals between test days,
 - handles test days on which only milk (and SCS) was recorded, and
@@ -108,6 +109,13 @@ Notes
 - Records with ``DaysInMilk`` > 305 are excluded, because MTP predicts the
   305-day yield and needs no projection of the yield after the last test day.
   Duplicate test days within a lactation are resolved with ``keep="last"``.
+- The estimate is the posterior mean of the curve parameters, given the records
+  and the prior ``N(c0, G)``. With normal errors this mean has a closed form,
+  which is why a linear system is solved (``numpy.linalg.solve``) instead of
+  running an iterative or sampling-based fit. ``c0``, ``G`` and ``R_k`` are
+  estimated from reference data and treated as known (empirical Bayes). Without
+  the ``G^-1`` terms the equations would reduce to generalized least squares, in
+  which the cow is not shrunk towards the standard curve.
 - The order of the test days does not influence the result.
 - A lactation without any valid record returns the yields of the standard curve
   (``c_hat = c0``).
@@ -434,8 +442,10 @@ def estimate_lactation_curve_parameters(
 
         (sum X'R^-1 X + G^-1) c_hat = sum X'R^-1 y + G^-1 c0
 
-    over all test days of the lactation. Traits that are not recorded on a test
-    day (``NaN``) are ignored on that day.
+    over all test days of the lactation. The solution is the posterior mean of the
+    curve parameters given the records and the prior ``N(c0, G)`` (empirical Bayes /
+    BLUP), computed in closed form. Traits that are not recorded on a test day
+    (``NaN``) are ignored on that day.
 
     Args:
         lactation: Records of one lactation with the columns ``DaysInMilk`` and
