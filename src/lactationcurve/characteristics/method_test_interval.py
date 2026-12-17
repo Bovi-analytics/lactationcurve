@@ -14,7 +14,11 @@ Calculate total milk yield over a lactation by summing three parts:
         - Trapezoidal integration between consecutive test days (the average of
             two consecutive yields multiplied by the interval length).
         - Last test-day milk yield multiplied by the number of days from the last
-            test day to the end of the calculation window.
+            test day to the end of the calculation window. Or when available,
+            the next test date after the calculation window should be used to
+            calculate the average production in the remaining period,
+            multiplied by the remaning number of days until the end
+            of the calculation window.
 
 Formula:
 
@@ -70,6 +74,9 @@ this method will give a higher cumulative milk yield then the sum off all test d
 because of the way the start and end contributions are calculated.
 - This method gives the same result as the Fleischmann method,
 which is formulated differently but mathematically equivalent.
+- Measurements in the first few days after calving are not representative
+of the lactation and should be excluded from the calculation.
+The default is 4 days following the ICAR guidelines.
 
 Reference
 ---------
@@ -93,6 +100,8 @@ def test_interval_method(
     test_id_col: str | None = None,
     default_test_id: int = 0,
     max_dim: int = 305,
+    use_yield_after_max_dim: bool = True,
+    lactation_start_grace_period: int = 4,
 ) -> pd.DataFrame:
     """Compute total lactation milk yield using the ICAR Test Interval Method.
 
@@ -114,7 +123,15 @@ def test_interval_method(
             one is missing.
         max_dim (int): Lactation length used to calculate cumulative
             production. The default is 305 days.
-            Records with DIM > max_dim are excluded.
+            When ``use_yield_after_max_dim`` is True, the first yield after
+            ``max_dim`` is retained to calculate production through the cutoff.
+        use_yield_after_max_dim (bool): If True, the yield after max_dim is used to
+            calculate an average production in the remaining period. If False,
+            yields after max_dim are not used.
+        lactation_start_grace_period (int): Number of days after calving that
+            are not considered for cumulative yield becuase the colostrum is
+            not representative for the lactation.
+            The default is 4 days folowing the ICAR guidelines.
 
     Returns:
         pd.DataFrame: Two-column DataFrame with
@@ -126,12 +143,12 @@ def test_interval_method(
         ValueError: If required columns (DaysInMilk or MilkingYield) cannot be found.
 
     Notes:
-        - Records with DIM > max_dim are dropped before computation.
+        - Records with DIM < lactation_start_grace_period are excluded before computation.
         - At least two data points per TestId are required for trapezoidal integration;
           otherwise the lactation is skipped.
     """
 
-    # Standardize columns and filter DIM <= max_dim
+    # Standardize columns and optionally keep the first yield after max_dim.
     df = standardize_lactation_columns(
         df,
         days_in_milk_col=days_in_milk_col,
@@ -139,6 +156,8 @@ def test_interval_method(
         test_id_col=test_id_col,
         default_test_id=default_test_id,
         max_dim=max_dim,
+        use_yield_after_max_dim=use_yield_after_max_dim,
+        lactation_start_grace_period=lactation_start_grace_period,
     )
 
     result = []
@@ -154,24 +173,40 @@ def test_interval_method(
             print(f"Skipping TestId {lactation}: not enough data points for interpolation.")
             continue
 
-        # Start and end points
-        start = lactation_df.iloc[0]
-        end = lactation_df.iloc[-1]
+        # Split the records into those inside the window and (optionally) the first
+        # record after the window. The record after the window is ONLY used for the
+        # end contribution; it must not take part in the trapezoidal sum, otherwise
+        # the period up to max_dim is counted twice.
+        within = lactation_df[lactation_df["DaysInMilk"] <= max_dim].copy()
+        after = lactation_df[lactation_df["DaysInMilk"] > max_dim].head(1)
 
-        # Start contribution
-        MY0 = start["DaysInMilk"] * start["MilkingYield"]
+        if within.empty:
+            print(f"Skipping TestId {lactation}: no test days within {max_dim} days.")
+            continue
+
+        last = within.iloc[-1]
 
         # End contribution
-        MYend = (max_dim + 1 - end["DaysInMilk"]) * end["MilkingYield"]
+        if use_yield_after_max_dim and not after.empty:
+            # Average of the last test inside the window and the first test after it,
+            # multiplied by the days remaining until the end of the window.
+            avg_production_remaining = (last["MilkingYield"] + after.iloc[0]["MilkingYield"]) / 2
+            remaining_days = max_dim - last["DaysInMilk"]
+            MYend = avg_production_remaining * remaining_days
+        else:
+            # No usable record after the window: carry the last yield forward.
+            MYend = (max_dim - last["DaysInMilk"]) * last["MilkingYield"]
 
-        # Intermediate trapezoidal contributions
-        lactation_df["width"] = lactation_df["DaysInMilk"].diff().shift(-1)
-        lactation_df["avg_yield"] = (
-            lactation_df["MilkingYield"] + lactation_df["MilkingYield"].shift(-1)
-        ) / 2
-        lactation_df["trapezoid_area"] = lactation_df["width"] * lactation_df["avg_yield"]
+        # Start contribution
+        start = within.iloc[0]
+        MY0 = start["DaysInMilk"] * start["MilkingYield"]
 
-        total_intermediate = lactation_df["trapezoid_area"].sum()
+        # Intermediate trapezoidal contributions (inside the window only)
+        within["width"] = within["DaysInMilk"].diff().shift(-1)
+        within["avg_yield"] = (within["MilkingYield"] + within["MilkingYield"].shift(-1)) / 2
+        within["trapezoid_area"] = within["width"] * within["avg_yield"]
+
+        total_intermediate = within["trapezoid_area"].sum()
 
         total_yield = MY0 + total_intermediate + MYend
         result.append((lactation, total_yield))

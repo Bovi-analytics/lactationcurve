@@ -164,6 +164,11 @@ For the dataframe-based methods, the result usually has two columns:
 estimated cumulative milk yield. The yield uses the same unit as the input
 records, such as kilograms or pounds.
 
+The four grouped dataframe-based 305-day yield methods exclude records with DIM
+less than or equal to 4 by default, using a 4-day lactation-start grace period. Set
+`lactation_start_grace_period=0` to include records from the start of lactation,
+or provide another number of days to change the cutoff.
+
 ---
 
 ## The meaning of a `TestId`

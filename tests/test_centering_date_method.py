@@ -34,19 +34,19 @@ def _scenario_data(
     [
         (
             "march_without_february",
-            6933.5,
+            6913.5,
         ),
         (
             "january_with_february",
-            6900.5,
+            6880.5,
         ),
         (
             "march_partial_month_without_february",
-            6803.5,
+            6783.5,
         ),
         (
             "january_partial_month_with_february",
-            6770.5,
+            6750.5,
         ),
     ],
 )
@@ -207,7 +207,7 @@ def test_centering_date_method_groups_lactations_and_filters_dim() -> None:
 
     result = result.sort_values("TestId").reset_index(drop=True)
     assert result["TestId"].tolist() == [1, 2]
-    assert np.allclose(result["LactationMilkYield"], [2715.0, 990.0])
+    assert np.allclose(result["LactationMilkYield"], [2635.0, 950.0])
 
 
 def test_centering_date_method_skips_lactations_with_fewer_than_two_measurements() -> None:
@@ -224,7 +224,7 @@ def test_centering_date_method_skips_lactations_with_fewer_than_two_measurements
     result = centering_date_method(df, lactation_length=100)
 
     assert result["TestId"].tolist() == [1]
-    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2715.0)
+    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2635.0)
 
 
 def test_centering_date_method_supports_aliases_and_default_test_id() -> None:
@@ -241,7 +241,7 @@ def test_centering_date_method_supports_aliases_and_default_test_id() -> None:
 
     assert list(result.columns) == ["TestId", "LactationMilkYield"]
     assert result["TestId"].tolist() == [7]
-    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2715.0)
+    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2635.0)
 
 
 def test_centering_date_method_supports_date_alias() -> None:
@@ -257,7 +257,7 @@ def test_centering_date_method_supports_date_alias() -> None:
     result = centering_date_method(df, lactation_length=100)
 
     assert result["TestId"].tolist() == [0]
-    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2715.0)
+    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2635.0)
 
 
 def test_centering_date_method_supports_mapped_aliases_for_all_input_columns() -> None:
@@ -273,7 +273,7 @@ def test_centering_date_method_supports_mapped_aliases_for_all_input_columns() -
     result = centering_date_method(df, lactation_length=100)
 
     assert result["TestId"].tolist() == [0]
-    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2715.0)
+    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2635.0)
 
 
 def test_centering_date_method_rejects_unmapped_required_column() -> None:
@@ -309,7 +309,7 @@ def test_centering_date_method_supports_explicit_input_column_names() -> None:
     )
 
     assert result["TestId"].tolist() == [0]
-    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2715.0)
+    assert result["LactationMilkYield"].iloc[0] == pytest.approx(2635.0)
 
 
 def test_test_interval_method_ignores_optional_date_alias() -> None:
@@ -322,10 +322,10 @@ def test_test_interval_method_ignores_optional_date_alias() -> None:
         }
     )
 
-    result = calculate_test_interval_method(df)
+    result = calculate_test_interval_method(df, lactation_start_grace_period=0)
 
     assert result["TestId"].tolist() == [0]
-    assert result["LactationMilkYield"].iloc[0] == pytest.approx(8925.0)
+    assert result["LactationMilkYield"].iloc[0] == pytest.approx(8895.0)
 
 
 def test_centering_date_method_forwards_start_grace_period() -> None:
@@ -362,7 +362,7 @@ def test_centering_date_method_averages_multiple_tests_in_one_month() -> None:
     result = centering_date_method(df)
 
     assert result["TestId"].tolist() == [1]
-    assert result["LactationMilkYield"].iloc[0] == pytest.approx(7443.75)
+    assert result["LactationMilkYield"].iloc[0] == pytest.approx(7393.75)
 
 
 def test_centering_date_method_averages_duplicate_month_before_weighting() -> None:
@@ -381,4 +381,4 @@ def test_centering_date_method_averages_duplicate_month_before_weighting() -> No
     result = centering_date_method(df, lactation_length=100)
 
     assert result["TestId"].tolist() == [1]
-    assert result["LactationMilkYield"].iloc[0] == pytest.approx(4072.5)
+    assert result["LactationMilkYield"].iloc[0] == pytest.approx(3972.5)

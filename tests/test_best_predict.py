@@ -152,8 +152,8 @@ class TestUtilityFunctions:
 
         np.testing.assert_allclose(centered, expected, equal_nan=True)
 
-    def test_standardize_lactation_columns_renames_and_filters_rows(self):
-        """Standardization should accept aliased column names and filter DIM > 305."""
+    def test_standardize_lactation_columns_keeps_first_yield_after_max_dim(self):
+        """Standardization should retain the first post-cutoff yield by default."""
         df = pd.DataFrame(
             {
                 "animalid": [7, 7, 7],
@@ -165,10 +165,40 @@ class TestUtilityFunctions:
         standardized = standardize_lactation_columns(df)
 
         assert list(standardized.columns) == ["TestId", "DaysInMilk", "MilkingYield"]
-        assert len(standardized) == 2
-        assert standardized["TestId"].tolist() == [7, 7]
-        assert standardized["DaysInMilk"].tolist() == [1, 305]
-        assert standardized["MilkingYield"].tolist() == [10.0, 11.0]
+        assert len(standardized) == 3
+        assert standardized["TestId"].tolist() == [7, 7, 7]
+        assert standardized["DaysInMilk"].tolist() == [1, 305, 306]
+        assert standardized["MilkingYield"].tolist() == [10.0, 11.0, 12.0]
+
+    def test_standardize_lactation_columns_keeps_next_post_cutoff_per_id(self):
+        """The next chronological yield is retained independently for each lactation."""
+        df = pd.DataFrame(
+            {
+                "TestId": [1, 1, 1, 1, 2, 2, 2],
+                "DaysInMilk": [310, 280, 307, 307, 330, 300, 320],
+                "MilkingYield": [31.0, 28.0, 30.7, 30.8, 33.0, 30.0, 32.0],
+            }
+        )
+
+        standardized = standardize_lactation_columns(df, max_dim=305)
+
+        assert standardized["TestId"].tolist() == [1, 1, 2, 2]
+        assert standardized["DaysInMilk"].tolist() == [280, 307, 300, 320]
+        assert standardized["MilkingYield"].tolist() == [28.0, 30.7, 30.0, 32.0]
+
+    def test_standardize_lactation_columns_strict_cutoff_when_disabled(self):
+        """Disabling post-cutoff yields preserves the strict DIM cutoff."""
+        df = pd.DataFrame(
+            {
+                "TestId": [1, 1, 1],
+                "DaysInMilk": [280, 305, 306],
+                "MilkingYield": [28.0, 30.5, 30.6],
+            }
+        )
+
+        standardized = standardize_lactation_columns(df, max_dim=305, use_yield_after_max_dim=False)
+
+        assert standardized["DaysInMilk"].tolist() == [280, 305]
 
     def test_standardize_lactation_columns_accepts_human_readable_headers(self):
         """Standardization should tolerate common uploaded milk-recording headers."""
@@ -264,6 +294,7 @@ class TestPredictionFunctions:
             df,
             standard_lc=standard_curve,
             covariance_matrix=identity_covariance,
+            lactation_start_grace_period=0,
         )
 
         assert list(df.columns) == original_columns
@@ -287,6 +318,7 @@ class TestPredictionFunctions:
             df,
             standard_lc=standard_curve,
             covariance_matrix=identity_covariance,
+            lactation_start_grace_period=0,
         )
 
         assert list(result.columns) == ["TestId", "LactationMilkYield"]
@@ -297,7 +329,7 @@ class TestPredictionFunctions:
         """Omitting the fit flag agrees with False and the explicit package defaults."""
         df = pd.DataFrame(
             {
-                "DaysInMilk": [1, 2],
+                "DaysInMilk": [10, 20],
                 "MilkingYield": [11.0, 12.0],
             }
         )
@@ -313,6 +345,30 @@ class TestPredictionFunctions:
         assert np.isfinite(result["LactationMilkYield"]).all()
         pd.testing.assert_frame_equal(result, explicit_false)
         pd.testing.assert_frame_equal(result, explicit_defaults)
+
+    def test_best_predict_method_applies_grace_period_by_default(self):
+        """The default excludes DIM <= 4, while zero keeps those records."""
+        df = pd.DataFrame(
+            {
+                "DaysInMilk": [1, 4, 5],
+                "MilkingYield": [100.0, 90.0, 15.0],
+            }
+        )
+        standard_curve = np.full(305, 10.0)
+        covariance = np.eye(305)
+
+        default_grace = best_predict_method(
+            df, standard_lc=standard_curve, covariance_matrix=covariance
+        )
+        no_grace = best_predict_method(
+            df,
+            standard_lc=standard_curve,
+            covariance_matrix=covariance,
+            lactation_start_grace_period=0,
+        )
+
+        assert default_grace["LactationMilkYield"].iloc[0] == pytest.approx(3055.0)
+        assert no_grace["LactationMilkYield"].iloc[0] == pytest.approx(3225.0)
 
     def test_best_predict_method_fit_from_reference_requires_reference_df(self):
         """Requesting a fit with no reference should report the missing argument."""
@@ -353,6 +409,7 @@ class TestPredictionFunctions:
             test_id_col="TestId",
             fit_standard_lc_from_data=True,
             reference_df=constant_yield_df,
+            lactation_start_grace_period=0,
         )
 
         assert result["TestId"].tolist() == [7]
@@ -371,17 +428,19 @@ class TestPredictionFunctions:
         df = pd.DataFrame(
             {
                 "TestId": [7, 7, 8],
-                "days_in_milk": [1, 30, 305],
+                "days_in_milk": [5, 30, 305],
                 "milk_yield": [14.0, 8.0, 13.0],
             }
         )
-        identity_covariance[0, 304] = identity_covariance[304, 0] = 0.5
+        identity_covariance[4, 304] = identity_covariance[304, 4] = 0.5
         expected_reference_df = standardize_lactation_columns(
             constant_yield_df,
             days_in_milk_col="days_in_milk",
             milking_yield_col="milk_yield",
             test_id_col="TestId",
+            lactation_start_grace_period=4,
         )
+        assert expected_reference_df["DaysInMilk"].min() == 5
         assert expected_reference_df["DaysInMilk"].max() == 305
         fit_calls = []
 
@@ -419,8 +478,8 @@ class TestPredictionFunctions:
         self, constant_yield_df, identity_covariance
     ):
         """Fit the baseline from the reference and use the caller's covariance."""
-        df = pd.DataFrame({"TestId": [7, 7], "days_in_milk": [1, 305], "milk_yield": [14.0, 8.0]})
-        identity_covariance[0, 1] = identity_covariance[1, 0] = 0.25
+        df = pd.DataFrame({"TestId": [7, 7], "days_in_milk": [5, 305], "milk_yield": [14.0, 8.0]})
+        identity_covariance[4, 1] = identity_covariance[1, 4] = 0.25
 
         result = best_predict_method(
             df,
@@ -435,12 +494,13 @@ class TestPredictionFunctions:
                 constant_yield_df,
                 days_in_milk_col="days_in_milk",
                 milking_yield_col="milk_yield",
+                lactation_start_grace_period=4,
             )
         )
-        day_1_deviation = 14.0 - fitted_curve[0]
+        day_5_deviation = 14.0 - fitted_curve[4]
         day_305_deviation = 8.0 - fitted_curve[-1]
-        # Day 2 receives a quarter of the deviation observed on day 1.
-        expected = fitted_curve.sum() + 1.25 * day_1_deviation + day_305_deviation
+        # Day 2 receives a quarter of the deviation observed on day 5.
+        expected = fitted_curve.sum() + 1.25 * day_5_deviation + day_305_deviation
         assert result["LactationMilkYield"].iloc[0] == pytest.approx(expected, rel=0, abs=1e-8)
 
 
@@ -457,7 +517,7 @@ class TestIntegration:
         assert not result.empty
         assert "LactationMilkYield" in result.columns
         assert np.isfinite(result["LactationMilkYield"]).all()
-        assert result["LactationMilkYield"].iloc[0] == pytest.approx(10795.472636)
+        assert result["LactationMilkYield"].iloc[0] == pytest.approx(10803.67105754)
 
     def test_best_predict_method_fitted_covariance_returns_target_lactation(
         self, reference_lactations: pd.DataFrame

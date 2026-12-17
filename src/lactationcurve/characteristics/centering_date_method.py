@@ -162,9 +162,9 @@ def centering_date_method_single_lactation(
             Records with DIM > lactation_length are excluded.
             If dry dates are known it is recommended to use the actual lactation
             length instead of the default 305 days.
-        lactation_start_grace_period (int): Number of days after calving that
-            are not considered for cumulative yield becuase the colostrum is
-            not representative for the lactation. The default is 0 days.
+        lactation_start_grace_period (int): Number of days after calving excluded
+            from the first interval. Defaults to 0 for direct single-lactation
+            calls; the grouped API defaults to 4.
 
     Returns:
         float: The computed total milk yield over the lactation for a single cow.
@@ -202,7 +202,7 @@ def centering_date_method(
     test_calender_date_col: str | None = None,
     default_test_id: int = 0,
     lactation_length: int = 305,
-    lactation_start_grace_period: int = 0,
+    lactation_start_grace_period: int = 4,
 ) -> pd.DataFrame:
     """Compute total lactation milk yield using the centering date method for each test id.
 
@@ -227,7 +227,8 @@ def centering_date_method(
             Records with DIM > lactation_length are excluded.
         lactation_start_grace_period (int): Number of days after calving that
             are not considered for cumulative yield becuase the colostrum is
-            not representative for the lactation. The default is 0 days.
+            not representative for the lactation.
+            The default is 4 days folowing the ICAR guidelines.
 
     Returns:
         pd.DataFrame: Two-column DataFrame with
@@ -250,6 +251,7 @@ def centering_date_method(
         test_calender_date_col=test_calender_date_col,
         default_test_id=default_test_id,
         max_dim=lactation_length,
+        use_yield_after_max_dim=False,
         lactation_start_grace_period=lactation_start_grace_period,
     )
 
@@ -270,8 +272,8 @@ def centering_date_method(
         # Calculate total milk yield for this lactation
         total_milk_yield = centering_date_method_single_lactation(
             lactation_df,
-            lactation_start_grace_period=lactation_start_grace_period,
             lactation_length=lactation_length,
+            lactation_start_grace_period=lactation_start_grace_period,
         )
 
         result.append({"TestId": lactation, "LactationMilkYield": total_milk_yield})

@@ -27,7 +27,7 @@ Conventions:
 
 
 Author: Meike van Leerdam
-Last update: 13 feb 2026
+Last update: 12 December 2026
 """
 
 import re
@@ -412,10 +412,16 @@ def standardize_lactation_columns(
     test_calender_date_col: str | None = None,
     default_test_id=0,
     max_dim: int | str = 305,
+    use_yield_after_max_dim: bool = True,
     lactation_start_grace_period: int = 0,
 ) -> pd.DataFrame:
     """
     Standardize column names and structure for lactation data.
+
+    Args:
+        max_dim: Maximum day in milk to include.
+        use_yield_after_max_dim: If True, keep the first yield after max_dim for
+            each TestId; otherwise, exclude all yields after max_dim.
 
     Returns
     -------
@@ -459,9 +465,23 @@ def standardize_lactation_columns(
     )
 
     # Filter DIM
+    # Drop the first 4 days of lactation if requested (grace period)
+    if lactation_start_grace_period > 0:
+        df = df[df["DaysInMilk"] > lactation_start_grace_period]
+
     if isinstance(max_dim, str) and max_dim.lower() == "max":
         df = pd.DataFrame(df)
     else:
-        df = pd.DataFrame(df[df["DaysInMilk"] <= int(max_dim)])
+        max_dim = int(max_dim)
+        if use_yield_after_max_dim:
+            days_after_max_dim = df["DaysInMilk"].where(df["DaysInMilk"] > max_dim)
+            first_after_max_dim = (
+                days_after_max_dim.groupby(df["TestId"], dropna=False).rank(method="first").eq(1)
+            )
+            df = df[(df["DaysInMilk"] <= max_dim) | first_after_max_dim]
+        else:
+            df = df[df["DaysInMilk"] <= max_dim]
+
+        df = pd.DataFrame(df)
 
     return df
