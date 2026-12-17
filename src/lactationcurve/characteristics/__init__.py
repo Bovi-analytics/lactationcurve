@@ -3,6 +3,7 @@ from . import (
     interpolation_using_standard_lactation_curves,
     lactation_curve_characteristics,
     method_test_interval,
+    multiple_trait_procedure,
 )
 from .best_predict import (
     best_predict_method,
@@ -36,6 +37,10 @@ from .lactation_curve_characteristics import (
     persistency_wood,
 )
 from .method_test_interval import test_interval_method
+from .multiple_trait_procedure import (
+    multiple_trait_method,
+    multiple_trait_method_single_lactation,
+)
 
 __all__ = [
     "interpolation_using_standard_lactation_curves",
@@ -60,6 +65,9 @@ __all__ = [
     "linear_interpd_all_to_grid",
     "linear_interpd_closest_to_grid",
     "method_test_interval",
+    "multiple_trait_method",
+    "multiple_trait_method_single_lactation",
+    "multiple_trait_procedure",
     "numeric_cumulative_yield",
     "numeric_peak_yield",
     "numeric_time_to_peak",

@@ -68,6 +68,12 @@ _core_functions_table = "\n".join(
             "standard lactation curve to fill in all missing test days. | A "
             "dataframe with one cumulative milk-yield total per `TestId`. |"
         ),
+        (
+            "| `multiple_trait_method` | Estimates the 305-day milk, fat, protein "
+            "and SCS yields jointly, using a standard lactation curve and the "
+            "covariances among the traits. | A dataframe with the 305-day yields "
+            "of all four traits per `TestId`. |"
+        ),
     ]
 )
 
@@ -163,6 +169,7 @@ using the **ICAR guideline**.
   - Centering Date Method
   - Interpolation Standard Lactation Curve (ISLC) Method
   - Best Predict Method
+  - Multiple-Trait Procedure (MTP) for milk, fat, protein and SCS
 - **Data quality control for lactation curves**:
   - Input validation/normalization via `validate_and_prepare_inputs`
 
@@ -244,7 +251,7 @@ For the dataframe-based methods, the result usually has two columns:
 estimated cumulative milk yield. The yield uses the same unit as the input
 records, such as kilograms or pounds.
 
-The four ICAR 305-day yield methods exclude records with DIM
+The five ICAR 305-day yield methods exclude records with DIM
 less than or equal to 4 by default, using a 4-day lactation-start grace period. Set
 `lactation_start_grace_period=0` to include records from the start of lactation,
 or provide another number of days to change the cutoff. 
@@ -282,6 +289,9 @@ depends on the method used:
     in which case the result will be the population mean from the standard curve.
 - Best Predict Method: The method can be applied to lactations without any measurements,
     in which case the result will be the population mean from the standard curve.
+- Multiple-Trait Procedure: The method can be applied to lactations without any measurements,
+    in which case the result will be the standard curve, and can predict from a single record.
+    Fat, protein and SCS are optional on each test day.
 - Lactation curve models:
 In general you need at least one record more than the number of parameters in the model
  to be able to fit the model. So Wood and Fischer (3 parameters) need at least 4 records,
@@ -405,6 +415,9 @@ Available tutorials:
 - [`best_predict_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/best_predict_tutorial.ipynb):
   calculate cumulative yield with the best predict method, explore settings,
   and use the method with your own data.
+- [`multiple_trait_procedure_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/multiple_trait_procedure_tutorial.ipynb):
+  calculate 305-day milk, fat, protein and SCS yields with the multiple-trait
+  procedure, explore settings, and use your own standard curve.
 - [`lactation_autoencoder_tutorial.ipynb`](https://github.com/Bovi-analytics/lactationcurve/blob/main/notebooks/lactation_autoencoder_tutorial.ipynb):
   predict full lactation curves with the pretrained lactation autoencoder:
   load the model, fit test-day records or daily milk, and add events, parity
@@ -443,6 +456,10 @@ Best Predict method:
 *VanRaden, P. M. (1997). Lactation yields and accuracies computed from test
 day yields and (co) variances by best prediction.
 Journal of dairy science, 80(11), 3015-3022.*
+
+Multiple-Trait Procedure:
+*Schaeffer, L. R., and Jamrozik, J. (1996). Multiple-trait prediction of lactation
+yields for dairy cows. Journal of Dairy Science, 79(11), 2044-2055.*
 
 ISLC:
 *Wilmink, J. B. M. (1987).
