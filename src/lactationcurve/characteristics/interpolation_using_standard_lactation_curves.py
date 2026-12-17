@@ -253,6 +253,7 @@ def ISLC_method(
     max_dim: int | str = 305,
     fit_standard_lc_from_data: bool = False,
     reference_df: pd.DataFrame | None = None,
+    lactation_start_grace_period: int = 4,
 ) -> pd.DataFrame:
     """Estimate cumulative lactation yield per TestId using ISLC.
 
@@ -277,6 +278,9 @@ def ISLC_method(
             (or ``"max"`` so highest test day dim is considered the final lactation day).
         fit_standard_lc_from_data: If True, fit representation from ``reference_df``.
         reference_df: Reference records used when fitting curve and covariance.
+        lactation_start_grace_period: Exclude target and reference records with
+            DIM less than or equal to this value. Defaults to 4 days; set to 0
+            to keep all records from the start of lactation.
 
     Returns:
         DataFrame with columns ``TestId`` and ``LactationMilkYield``.
@@ -284,7 +288,7 @@ def ISLC_method(
     Raises:
         ValueError: If required columns are missing or fit mode has no reference data.
     """
-    # Standardize columns and filter dim <= 305
+    # Standardize columns, applying both the start grace period and DIM cutoff.
     df = standardize_lactation_columns(
         df,
         days_in_milk_col=days_in_milk_col,
@@ -292,6 +296,8 @@ def ISLC_method(
         test_id_col=test_id_col,
         default_test_id=default_test_id,
         max_dim=max_dim,
+        use_yield_after_max_dim=False,
+        lactation_start_grace_period=lactation_start_grace_period,
     )
 
     # Fit covariance/standard_lc if requested
@@ -305,6 +311,8 @@ def ISLC_method(
             test_id_col=test_id_col,
             default_test_id=default_test_id,
             max_dim=305,
+            use_yield_after_max_dim=False,
+            lactation_start_grace_period=lactation_start_grace_period,
         )
         dim = reference_df["DaysInMilk"]
         milk_yield = reference_df["MilkingYield"]
@@ -641,6 +649,7 @@ def ISLC_original_method(
     std_per_grid_day: npt.NDArray[np.float64] = STDs,
     fit_standard_lc_from_data: bool = False,
     reference_df: pd.DataFrame | None = None,
+    lactation_start_grace_period: int = 4,
 ) -> pd.DataFrame:
     """Compute estimated 305-day yields using the original grid-based ISLC variant
     from the original paper by Dr. Wilmink in 1987.
@@ -664,6 +673,9 @@ def ISLC_original_method(
            standardized to ``DaysInMilk``/``MilkingYield`` and fit using
            ``small_grid=True`` so correlation and standard-deviation assets are
            aligned to ``GRID_DAYS``.
+       lactation_start_grace_period: Exclude target and reference records with
+           DIM less than or equal to this value. Defaults to 4 days; set to 0
+           to keep all records from the start of lactation.
 
     Returns:
         DataFrame with columns ``LactationMilkYield`` and ``TestId``.
@@ -676,7 +688,7 @@ def ISLC_original_method(
     Notes:
         Records with dim > 305 are dropped before interpolation and scoring.
     """
-    # Standardize columns and filter dim <= 305
+    # Standardize columns, applying the start grace period and 305-day cutoff.
     df = standardize_lactation_columns(
         df,
         days_in_milk_col=days_in_milk_col,
@@ -684,6 +696,8 @@ def ISLC_original_method(
         test_id_col=test_id_col,
         default_test_id=default_test_id,
         max_dim=305,
+        use_yield_after_max_dim=False,
+        lactation_start_grace_period=lactation_start_grace_period,
     )
 
     # Fit covariance/standard_lc if requested
@@ -697,6 +711,8 @@ def ISLC_original_method(
             test_id_col=test_id_col,
             default_test_id=default_test_id,
             max_dim=305,
+            use_yield_after_max_dim=False,
+            lactation_start_grace_period=lactation_start_grace_period,
         )
         dim = reference_df["DaysInMilk"]
         milk_yield = reference_df["MilkingYield"]

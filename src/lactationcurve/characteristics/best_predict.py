@@ -505,6 +505,7 @@ def best_predict_method(
     covariance_matrix: np.ndarray | None = None,
     fit_standard_lc_from_data: bool = False,
     reference_df: pd.DataFrame | None = None,
+    lactation_start_grace_period: int = 4,
 ) -> pd.DataFrame:
     """Apply best prediction to one or more lactations.
 
@@ -532,6 +533,9 @@ def best_predict_method(
             Providing ``reference_df`` enables fitting even when this flag is False.
         reference_df: Reference milk recordings used to fit the standard curve
             and covariance matrix when those inputs are omitted.
+        lactation_start_grace_period: Exclude target and reference records with
+            DIM less than or equal to this value. Defaults to 4 days; set to 0
+            to keep all records from the start of lactation.
 
     Returns:
         Dataframe with columns ``TestId`` and ``LactationMilkYield``.
@@ -548,6 +552,8 @@ def best_predict_method(
         test_id_col=test_id_col,
         default_test_id=default_test_id,
         max_dim=305,
+        use_yield_after_max_dim=False,
+        lactation_start_grace_period=lactation_start_grace_period,
     )
 
     if fit_standard_lc_from_data and reference_df is None:
@@ -563,6 +569,8 @@ def best_predict_method(
                 test_id_col=test_id_col,
                 default_test_id=default_test_id,
                 max_dim=305,
+                use_yield_after_max_dim=False,
+                lactation_start_grace_period=lactation_start_grace_period,
             )
             reference_df = reference_df.loc[
                 reference_df["DaysInMilk"].between(1, 305)

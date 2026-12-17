@@ -40,7 +40,9 @@ from lactationcurve.characteristics import (
 
 # ICAR Test Interval Method constants
 STANDARD_LACTATION_DAYS = 305
-END_PROJECTION_DAY = 306
+# The end contribution covers the days from the last test day up to and including
+# max_dim, i.e. (max_dim - last_dim) days.
+END_PROJECTION_DAY = STANDARD_LACTATION_DAYS
 
 
 @pytest.fixture
@@ -60,6 +62,138 @@ def complete_lactation_data():
 @pytest.mark.basic
 class TestBasicCalculations:
     """Test basic TIM calculations with synthetic data points."""
+
+    def test_first_yield_after_max_dim_is_used_when_enabled(self):
+        """Use only the first post-cutoff yield to estimate production to max_dim."""
+        df = pd.DataFrame(
+            {
+                "DaysInMilk": [10, 290, 310, 320],
+                "MilkingYield": [20.0, 30.0, 40.0, 50.0],
+                "TestId": [1, 1, 1, 1],
+            }
+        )
+
+        with_post_cutoff = test_interval_method(
+            df, max_dim=300, use_yield_after_max_dim=True, lactation_start_grace_period=0
+        )
+        without_post_cutoff = test_interval_method(
+            df, max_dim=300, use_yield_after_max_dim=False, lactation_start_grace_period=0
+        )
+
+        start = 10 * 20.0
+        trap = (290 - 10) * (20.0 + 30.0) / 2
+        # With: average of last in-window yield (30) and first yield after max_dim (40)
+        end_with = (300 - 290) * (30.0 + 40.0) / 2
+        # Without: last in-window yield carried forward
+        end_without = (300 - 290) * 30.0
+
+        assert with_post_cutoff.iloc[0]["LactationMilkYield"] == pytest.approx(
+            start + trap + end_with
+        )
+        assert without_post_cutoff.iloc[0]["LactationMilkYield"] == pytest.approx(
+            start + trap + end_without
+        )
+        assert with_post_cutoff.iloc[0]["LactationMilkYield"] == pytest.approx(7550.0)
+        assert without_post_cutoff.iloc[0]["LactationMilkYield"] == pytest.approx(7500.0)
+
+    def test_post_max_dim_yield_is_not_integrated_twice(self):
+        """The record after max_dim only feeds the end average; no trapezoid beyond max_dim."""
+        df = pd.DataFrame(
+            {
+                "DaysInMilk": [10, 40, 70, 100, 130, 350],
+                "MilkingYield": [20.0, 30.0, 28.0, 26.0, 24.0, 10.0],
+                "TestId": [102] * 6,
+            }
+        )
+
+        result = test_interval_method(df)
+
+        expected = (
+            10 * 20.0
+            + 30 * (30 + 20) / 2
+            + 30 * (28 + 30) / 2
+            + 30 * (26 + 28) / 2
+            + 30 * (24 + 26) / 2
+            + (STANDARD_LACTATION_DAYS - 130) * (24.0 + 10.0) / 2
+        )
+
+        assert expected == pytest.approx(6355.0)
+        assert result.iloc[0]["LactationMilkYield"] == pytest.approx(expected)
+
+    def test_multiple_lactations_with_and_without_post_max_dim_yield(self):
+        """Lactations are handled independently: only the one with a late test uses it."""
+        base = {
+            "DaysInMilk": [10, 40, 70, 100, 130],
+            "MilkingYield": [20.0, 30.0, 28.0, 26.0, 24.0],
+        }
+        df = pd.DataFrame(
+            {
+                "TestId": [101] * 5 + [102] * 6,
+                "DaysInMilk": base["DaysInMilk"] + base["DaysInMilk"] + [350],
+                "MilkingYield": base["MilkingYield"] + base["MilkingYield"] + [10.0],
+            }
+        )
+
+        result = test_interval_method(df).set_index("TestId")["LactationMilkYield"]
+
+        common = 10 * 20.0 + 750 + 870 + 810 + 750
+        assert result[101] == pytest.approx(common + (305 - 130) * 24.0)  # 7580
+        assert result[102] == pytest.approx(common + (305 - 130) * (24.0 + 10.0) / 2)  # 6355
+
+    def test_only_first_yield_after_max_dim_matters(self):
+        """Changing later post-cutoff yields must not change the result."""
+
+        def run(late_yield):
+            df = pd.DataFrame(
+                {
+                    "DaysInMilk": [10, 290, 310, 320],
+                    "MilkingYield": [20.0, 30.0, 40.0, late_yield],
+                    "TestId": [1, 1, 1, 1],
+                }
+            )
+            return test_interval_method(df, max_dim=300, lactation_start_grace_period=0).iloc[0][
+                "LactationMilkYield"
+            ]
+
+        assert run(50.0) == pytest.approx(run(5.0))
+
+    def test_use_yield_after_max_dim_false_ignores_late_records(self):
+        """With the option off, records after max_dim have no influence at all."""
+        full = pd.DataFrame(
+            {
+                "DaysInMilk": [10, 40, 70, 350],
+                "MilkingYield": [30.0, 35.0, 32.0, 5.0],
+                "TestId": [1, 1, 1, 1],
+            }
+        )
+        trimmed = full[full["DaysInMilk"] <= STANDARD_LACTATION_DAYS]
+
+        result_full = test_interval_method(full, use_yield_after_max_dim=False)
+        result_trimmed = test_interval_method(trimmed, use_yield_after_max_dim=False)
+
+        assert result_full.iloc[0]["LactationMilkYield"] == pytest.approx(
+            result_trimmed.iloc[0]["LactationMilkYield"]
+        )
+
+    def test_post_max_dim_yield_with_single_in_window_record(self):
+        """One record inside the window plus one after it is enough to compute a yield."""
+        df = pd.DataFrame({"DaysInMilk": [50, 350], "MilkingYield": [30.0, 10.0], "TestId": [1, 1]})
+
+        result = test_interval_method(df)
+
+        expected = 50 * 30.0 + (305 - 50) * (30.0 + 10.0) / 2
+        assert len(result) == 1
+        assert result.iloc[0]["LactationMilkYield"] == pytest.approx(expected)
+
+    def test_all_records_after_max_dim_skipped(self):
+        """A lactation without any record inside the window cannot be computed."""
+        df = pd.DataFrame(
+            {"DaysInMilk": [320, 340], "MilkingYield": [20.0, 18.0], "TestId": [1, 1]}
+        )
+
+        result = test_interval_method(df)
+
+        assert len(result) == 0
 
     def test_two_data_points(self):
         """
@@ -197,8 +331,8 @@ class TestOutputValidation:
 class TestEdgeCases:
     """Test boundary conditions and edge cases."""
 
-    def test_days_beyond_standard_lactation_days_filtered(self):
-        """Test that records with DIM > STANDARD_LACTATION_DAYS are filtered out."""
+    def test_days_beyond_standard_lactation_days_capped(self):
+        """Records with DIM > STANDARD_LACTATION_DAYS never add yield beyond day 305."""
         df = pd.DataFrame(
             {
                 "DaysInMilk": [10, 100, 200, STANDARD_LACTATION_DAYS, 350],
@@ -209,10 +343,17 @@ class TestEdgeCases:
 
         result = test_interval_method(df)
 
-        # Day 350 should be filtered out, only first 4 records used
-        # We can verify this by checking that the result is reasonable
+        # Last in-window test is on day 305 itself, so 0 days remain and the
+        # day-350 record cannot contribute anything.
+        expected = (
+            10 * 30.0
+            + (100 - 10) * (30.0 + 35.0) / 2
+            + (200 - 100) * (35.0 + 32.0) / 2
+            + (STANDARD_LACTATION_DAYS - 200) * (32.0 + 28.0) / 2
+        )
+
         assert len(result) == 1
-        assert result.iloc[0]["LactationMilkYield"] > 0
+        assert np.isclose(result.iloc[0]["LactationMilkYield"], expected)
 
     def test_exactly_day_standard_lactation_days_included(self):
         """Test that day STANDARD_LACTATION_DAYS is included in
@@ -230,7 +371,7 @@ class TestEdgeCases:
 
         # Start: 10 * 30.0 = 300
         # Trapezoid: (305 - 10) * (30.0 + 20.0) / 2 = 295 * 25.0 = 7375
-        # End: (306 - STANDARD_LACTATION_DAYS) * 20.0 = 1 * 20.0 = 20
+        # End: (305 - STANDARD_LACTATION_DAYS) * 20.0 = 0
         expected_yield = (
             (10 * 30.0)
             + ((STANDARD_LACTATION_DAYS - 10) * (30.0 + 20.0) / 2)
@@ -250,13 +391,14 @@ class TestEdgeCases:
             }
         )
 
-        result = test_interval_method(df)
+        # Disable the default 4-day grace period, otherwise the DIM 0 record is dropped
+        result = test_interval_method(df, lactation_start_grace_period=0)
 
         # Start: 0 * 35.0 = 0 (no projection before day 0)
         # Trap1: (30 - 0) * (35.0 + 38.0) / 2 = 30 * 36.5 = 1095
         # Trap2: (60 - 30) * (38.0 + 36.0) / 2 = 30 * 37.0 = 1110
-        # End: (306 - 60) * 36.0 = 246 * 36.0 = 8856
-        expected_yield = 0 + (30 * 36.5) + (30 * 37.0) + (246 * 36.0)
+        # End: (305 - 60) * 36.0 = 245 * 36.0 = 8820
+        expected_yield = 0 + (30 * 36.5) + (30 * 37.0) + (245 * 36.0)
 
         assert len(result) == 1
         assert result.iloc[0]["TestId"] == 1

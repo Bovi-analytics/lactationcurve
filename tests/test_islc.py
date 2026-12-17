@@ -370,6 +370,7 @@ def test_islc_returns_nan_for_non_interpolable_lactation() -> None:
         standard_lc_305=_standard_curve_series(),
         correlation_matrix=corr,
         std_per_grid_day=std,
+        lactation_start_grace_period=0,
     )
 
     assert len(result) == 1
@@ -401,6 +402,64 @@ def test_islc_filters_days_over_max_dim_by_default() -> None:
     assert len(result) == 1
     assert int(result.loc[0, "TestId"]) == 1
     assert np.isfinite(float(result.loc[0, "LactationMilkYield"]))
+
+
+@pytest.mark.islc
+def test_islc_applies_grace_period_by_default() -> None:
+    """ISLC's default grace period matches explicitly filtered input records."""
+    df = pd.DataFrame(
+        {
+            "DaysInMilk": [1, 5, 17, 83, 142, 231],
+            "MilkingYield": [40.0, 35.0, 32.0, 31.0, 29.0, 22.0],
+            "TestId": [101] * 6,
+        }
+    )
+    corr, std = _identity_corr_and_std()
+
+    result_default = islc_mod.ISLC_method(
+        df=df,
+        standard_lc_305=_standard_curve_series(),
+        correlation_matrix=corr,
+        std_per_grid_day=std,
+    )
+    result_filtered = islc_mod.ISLC_method(
+        df=df[df["DaysInMilk"] > 4],
+        standard_lc_305=_standard_curve_series(),
+        correlation_matrix=corr,
+        std_per_grid_day=std,
+        lactation_start_grace_period=0,
+    )
+
+    pd.testing.assert_frame_equal(result_default, result_filtered)
+
+
+@pytest.mark.islc
+def test_islc_original_applies_grace_period_by_default() -> None:
+    """Original ISLC's default grace period matches explicitly filtered input."""
+    df = pd.DataFrame(
+        {
+            "DaysInMilk": [1, 5, 17, 83, 142, 231],
+            "MilkingYield": [40.0, 35.0, 32.0, 31.0, 29.0, 22.0],
+            "TestId": [101] * 6,
+        }
+    )
+    corr, std = _identity_corr_and_std_original()
+
+    result_default = islc_mod.ISLC_original_method(
+        df=df,
+        standard_lc_305=_standard_curve_series(),
+        correlation_matrix=corr,
+        std_per_grid_day=std,
+    )
+    result_filtered = islc_mod.ISLC_original_method(
+        df=df[df["DaysInMilk"] > 4],
+        standard_lc_305=_standard_curve_series(),
+        correlation_matrix=corr,
+        std_per_grid_day=std,
+        lactation_start_grace_period=0,
+    )
+
+    pd.testing.assert_frame_equal(result_default, result_filtered)
 
 
 @pytest.mark.islc
@@ -752,7 +811,7 @@ class TestIntegration:
         assert not result.empty
         assert "LactationMilkYield" in result.columns
         assert np.isfinite(result["LactationMilkYield"]).all()
-        assert result["LactationMilkYield"].iloc[0] == pytest.approx(10801.72434)
+        assert result["LactationMilkYield"].iloc[0] == pytest.approx(10826.40627448)
         # not completely exact to the 305 sum of the data
         # because of the interpolation of day 0 that is added to the ISLC method
 
